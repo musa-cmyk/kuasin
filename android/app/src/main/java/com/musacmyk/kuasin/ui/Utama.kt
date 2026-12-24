@@ -1,6 +1,5 @@
 package com.musacmyk.kuasin.ui
 
-import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
@@ -77,6 +76,9 @@ import com.musacmyk.kuasin.standar.StandarConfig
 import com.musacmyk.kuasin.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Lembar yang sedang terbuka di atas layar utama */
 enum class Lembar { BAGIKAN, KABAR, PENGATURAN, DUKUNG, TENTANG, LISENSI, LAPORAN, SEMUA }
@@ -231,19 +233,31 @@ fun gambarProyek(p: Proyek): ImageBitmap? {
 }
 
 fun keterangan(p: Proyek): String =
-    t("{0} layer", p.layer) + ", " + DateUtils.getRelativeTimeSpanString(p.waktu, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString().lowercase()
+    (if (p.layer == 1) t("1 layer") else t("{0} layer", p.layer)) + ", " + kapan(p.waktu)
+
+/** Dalam bahasa aplikasi, bukan bahasa HP */
+private fun kapan(waktu: Long): String {
+    val menit = (System.currentTimeMillis() - waktu) / 60_000
+    return when {
+        menit < 1 -> t("baru saja")
+        menit < 60 -> t("{0} menit lalu", menit)
+        menit < 24 * 60 -> t("{0} jam lalu", menit / 60)
+        menit < 48 * 60 -> t("kemarin")
+        else -> SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag(if (Pilihan.inggris) "en" else "id")).format(Date(waktu))
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RowScope.KartuProyek(p: Proyek, saat: () -> Unit, tahan: () -> Unit) {
     val w = LocalWarna.current
     val gambar = gambarProyek(p)
-    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).combinedClickable(role = Role.Button, onClick = saat, onLongClick = tahan)) {
+    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp, 16.dp, 6.dp, 6.dp)).combinedClickable(role = Role.Button, onClick = saat, onLongClick = tahan)) {
         Box(Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(16.dp)).background(w.bidang)) {
             if (gambar != null) Image(gambar, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
-        Text(p.nama, Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
-        Text(keterangan(p), maxLines = 1, overflow = TextOverflow.Ellipsis, color = w.redup, style = MaterialTheme.typography.bodySmall)
+        Text(p.nama, Modifier.padding(start = 4.dp, top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+        Text(keterangan(p), Modifier.padding(start = 4.dp, bottom = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = w.redup, style = MaterialTheme.typography.bodySmall)
     }
 }
 

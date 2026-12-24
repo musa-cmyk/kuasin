@@ -116,7 +116,8 @@ def alamat(nama):
 def dari_bagikan(nama, mime, aksi="android.intent.action.SEND"):
     """seperti menu Bagikan aplikasi lain: alamat fotonya diberi izin baca untuk Kuasin"""
     a = alamat(nama)
-    return sh(f"am start -W -n {PAKET}/.MainActivity -a {aksi} -d {a} -t {mime} --eu android.intent.extra.STREAM {a} --grant-read-uri-permission")
+    # root tidak boleh memberi izin alamat foto, jadi dikirim sebagai pengguna shell
+    return sh(f"su 2000 am start -W -n {PAKET}/.MainActivity -a {aksi} -d {a} -t {mime} --eu android.intent.extra.STREAM {a} --grant-read-uri-permission")
 def isi_galeri(): return [b for b in sh("ls -1t /sdcard/Pictures/Kuasin 2>/dev/null").splitlines() if b.strip()]
 def ambil(nama):
     adb("pull", f"/sdcard/Pictures/Kuasin/{nama}", f"{HASIL}/simpan-{nama}"); return f"{HASIL}/simpan-{nama}"
@@ -146,7 +147,7 @@ def empat_warna(w, h):
         d.rectangle([i % 2 * w // 2, i // 2 * h // 2, (i % 2 + 1) * w // 2, (i // 2 + 1) * h // 2], fill=c)
     return g
 tegak = empat_warna(1200, 1600)
-exif = piexif.dump({"0th": {piexif.ImageIFD.Orientation: 6, piexif.ImageIFD.Make: b"Uji"}, "GPS": {
+exif = piexif.dump({"0th": {piexif.ImageIFD.Orientation: 6, piexif.ImageIFD.Make: b"Uji"}, "Exif": {piexif.ExifIFD.DateTimeOriginal: time.strftime("%Y:%m:%d %H:%M:%S", time.gmtime(time.time() + 86400))}, "GPS": {
     piexif.GPSIFD.GPSLatitudeRef: b"S", piexif.GPSIFD.GPSLatitude: ((7, 1), (24, 1), (0, 1)),
     piexif.GPSIFD.GPSLongitudeRef: b"E", piexif.GPSIFD.GPSLongitude: ((110, 1), (42, 1), (0, 1))}})
 tegak.transpose(Image.Transpose.ROTATE_90).save(f"{FOTO}/tegak.jpg", quality=95, exif=exif)  # disimpan rebah, seperti kamera HP
@@ -174,6 +175,7 @@ for f in os.listdir(FOTO): adb("push", f"{FOTO}/{f}", "/sdcard/DCIM/Camera/")
 pindai()
 sidik_asli = {f: hashlib.sha256(open(f"{FOTO}/{f}", "rb").read()).hexdigest() for f in os.listdir(FOTO)}
 versi_webview = re.search(r"versionName=(\S+)", sh("dumpsys package com.google.android.webview") or "versionName=?")
+if not versi_webview: versi_webview = re.search(r"versionName=(\S+)", sh("dumpsys package com.android.webview") + sh("dumpsys package com.android.chrome"))
 print("WebView", versi_webview and versi_webview[1], "| RAM", sh("grep MemTotal /proc/meminfo").strip())
 
 def layar_utama():
@@ -206,13 +208,18 @@ def galeri():
     ketuk("Buka foto"); time.sleep(4); gambar("12-pemilih-foto")
     p = re.search(r'content-desc="[^"]*(?:Photo taken|Foto)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', layar())
     if p: sh(f"input tap {(int(p[1]) + int(p[3])) // 2} {(int(p[2]) + int(p[4])) // 2}")
-    cek("foto dari galeri terbuka", bool(p) and sunting_terbuka(), ukuran() if p else "pemilih foto tidak dikenali")
+    cek("foto dari galeri terbuka", bool(p) and sunting_terbuka() and js_tunggu("AppConfig.HEIGHT==1600", 20), ukuran() if p else "pemilih foto tidak dikenali")
     if not p: sh("input keyevent BACK")
+    else: print("lokasi dari pemilih foto:", js("(async()=>{Kuasin.simpan();await new Promise(r=>setTimeout(r,1500));const a=!!document.querySelector('#k-lembar input[type=checkbox]');Kuasin.kembali();return a})()"), flush=True)
 
 def bagikan_ke_kuasin():
     bagian("Dari menu Bagikan: arah, simpan, lokasi")
     dari_bagikan("tegak.jpg", "image/jpeg")
-    cek("foto dari menu Bagikan terbuka", sunting_terbuka())
+    terbuka = sunting_terbuka()
+    if "has no access" in sh(f"tail -c 3000 /data/data/{PAKET}/files/diagnostik.log"):
+        print("CATATAN: emulator tidak mau memberi izin alamat foto, dipakai izin baca foto"); sh(f"pm grant {PAKET} android.permission.READ_MEDIA_IMAGES")
+        dari_bagikan("tegak.jpg", "image/jpeg"); terbuka = sunting_terbuka()
+    cek("foto dari menu Bagikan terbuka", terbuka)
     cek("arah foto benar", js_tunggu("AppConfig.WIDTH==1200&&AppConfig.HEIGHT==1600", 15) and mirip(warna(100, 100), (192, 48, 32)) and mirip(warna(1100, 1500), (128, 128, 128)), f"{ukuran()} {warna(100, 100)}")
     gambar("13-sunting")
     tekan("[data-alat=filter]"); time.sleep(2); gambar("14-filter"); tekan("#k-lembar .k-gambar", "Kopi") or tekan("#k-lembar .k-gambar:nth-child(4)"); time.sleep(1); tekan("#k-lembar [aria-label=Pakai]"); time.sleep(1)
@@ -330,7 +337,21 @@ def ai():
     js("Kuasin.buka(new Blob([]),'x').catch(()=>0)")  # berkas rusak tidak boleh menjatuhkan halaman
     cek("berkas rusak ditolak dengan pesan", "tidak bisa dibuka" in (js("document.getElementById('k-pesan')?.textContent||''") or ""))
 
-for uji in (layar_utama, galeri, bagikan_ke_kuasin, transparan, tombol_kembali, putar_layar, tutup_mendadak, besar, tanpa_internet, ai):
+def ajakan():
+    bagian("Ajakan dukungan")
+    tutup_paksa(); f = f"/data/data/{PAKET}/shared_prefs/standar.xml"
+    sh(f"sed -i '/jumlah_sukses/d; s#</map>#<int name=\"jumlah_sukses\" value=\"10\" /></map>#' {f}")
+    buka_aplikasi(); cek("ajakan muncul setelah 10 foto", bool(tunggu("Kuasin membantu?", 10))); gambar("29-ajakan")
+    ketuk("Nanti saja"); time.sleep(2); tutup_paksa(); buka_aplikasi(); time.sleep(2)
+    cek("setelah Nanti saja tidak muncul lagi", not cari("Kuasin membantu?"))
+
+def webview_lama():
+    bagian("HP dengan WebView lama")
+    sh(f"am start -n {PAKET}/.MainActivity")
+    cek("diminta memperbarui WebView, tidak berhenti", bool(tunggu("Perbarui Android System WebView", 40)) and hidup()); gambar("30-webview-lama")
+
+lama = int(re.match(r"\d+", versi_webview[1] if versi_webview else "0")[0] if versi_webview and versi_webview[1][0].isdigit() else 0) < 111
+for uji in (webview_lama,) if lama else (layar_utama, galeri, bagikan_ke_kuasin, transparan, tombol_kembali, putar_layar, tutup_mendadak, besar, tanpa_internet, ai, ajakan):
     coba(uji)
     if uji is layar_utama and not cari("Foto asli di galeri") and not hidup(): print("Aplikasi tidak bisa dibuka, uji dihentikan"); break
 

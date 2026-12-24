@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hanya untuk uji di emulator, kalau perintah adb tidak bisa memberi izin per foto. APK rilis tidak meminta izin ini. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+</manifest>
