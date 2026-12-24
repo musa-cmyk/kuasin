@@ -132,7 +132,8 @@ def simpan(jenis=None, lokasi=False):
     lama = set(isi_galeri())
     tekan(".k-simpan"); js_tunggu("!!document.querySelector('#k-lembar .k-utama')")
     if jenis: tekan("#k-lembar .k-chip", jenis)
-    if lokasi: js("document.querySelector('#k-lembar input[type=checkbox]')?.click()"); time.sleep(2)
+    if lokasi:
+        print("  pilihan lokasi:", js("(()=>{const e=document.querySelector('#k-lembar input[type=checkbox]');e?.click();return e?e.checked:'tidak ada'})()"), flush=True); time.sleep(1)
     tekan("#k-lembar .k-utama")
     ok = js_tunggu("document.querySelector('.k-tanya')?.textContent.includes('Foto tersimpan')", 120)
     baru = [b for b in isi_galeri() if b not in lama]
@@ -240,7 +241,7 @@ def bagikan_ke_kuasin():
     kamera = f"/data/data/{PAKET}/cache/kamera"; pemilik = sh(f"stat -c %u /data/data/{PAKET}").strip()
     sh(f"mkdir -p {kamera}; cp /sdcard/DCIM/Camera/tegak.jpg {kamera}/lokasi.jpg; chown -R {pemilik}:{pemilik} {kamera}; restorecon -R {kamera}")
     jalur = re.search(r'name="([^"]+)" path="kamera', open("android/app/src/main/res/xml/file_paths.xml").read())[1]
-    sh(f"am start -W -n {PAKET}/.MainActivity -a android.intent.action.VIEW -d content://{PAKET}.files/{jalur}/lokasi.jpg -t image/jpeg"); time.sleep(4)
+    sh(f"am start -W -n {PAKET}/.MainActivity -a android.intent.action.VIEW -d content://{PAKET}.files/{jalur}/lokasi.jpg -t image/jpeg"); time.sleep(4); print("  berkas kamera:", sh(f"ls -la {kamera}").strip().replace("\n", " | "), js("Kuasin.daftarProyek().then(d=>JSON.stringify(d.map(p=>p.nama)))"))
     f2 = simpan("JPG", lokasi=True); gps = piexif.load(f2).get("GPS") if f2 else None
     cek("lokasi ikut kalau diminta", bool(gps) and gps.get(piexif.GPSIFD.GPSLatitude, ((0, 1),))[0][0] == 7, gps)
     f3 = simpan("JPG"); cek("lokasi tidak ikut kalau tidak diminta", bool(f3) and "exif" not in Image.open(f3).info)
@@ -360,7 +361,7 @@ def webview_lama():
     cek("diminta memperbarui WebView, tidak berhenti", bool(tunggu("Perbarui Android System WebView", 40)) and hidup()); gambar("30-webview-lama")
 
 lama = int(re.match(r"\d+", versi_webview[1] if versi_webview else "0")[0] if versi_webview and versi_webview[1][0].isdigit() else 0) < 111
-for uji in (webview_lama,) if lama else (layar_utama, galeri, bagikan_ke_kuasin, transparan, tombol_kembali, putar_layar, tutup_mendadak, besar, tanpa_internet, ai, ajakan):
+for uji in (webview_lama,) if lama else (layar_utama, bagikan_ke_kuasin, galeri, transparan, tombol_kembali, putar_layar, tutup_mendadak, besar, tanpa_internet, ai, ajakan):
     coba(uji)
     if uji is layar_utama and not cari("Foto asli di galeri") and not hidup(): print("Aplikasi tidak bisa dibuka, uji dihentikan"); break
 

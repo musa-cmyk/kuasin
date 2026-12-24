@@ -156,13 +156,13 @@ class MainActivity : ComponentActivity() {
         selesaiPembuka()
         wadahSunting.visibility = View.VISIBLE
         // Layar utama tertutup, jadi pembaca layar tidak boleh membacanya
-        layarUtama.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        layarUtama.visibility = View.INVISIBLE
         tombolKembali.isEnabled = true
     }
 
     fun tutupSunting() {
         wadahSunting.visibility = View.INVISIBLE
-        layarUtama.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        layarUtama.visibility = View.VISIBLE
         tombolKembali.isEnabled = false
     }
 

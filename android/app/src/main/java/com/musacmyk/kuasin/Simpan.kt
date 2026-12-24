@@ -12,6 +12,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
+import com.musacmyk.kuasin.standar.Diagnostik
 import java.io.File
 import java.io.IOException
 
@@ -32,7 +33,7 @@ object Simpan {
                     setLatLong(lokasi[0], lokasi[1])
                     saveAttributes()
                 }
-            }
+            }.onFailure { Diagnostik.log("SIMPAN", "Lokasi tidak bisa ditulis: ${it.message}", it) }
         }
         return if (Build.VERSION.SDK_INT >= 29) {
             baru(context, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, berkas, nama, mime, "${Environment.DIRECTORY_PICTURES}/$ALBUM")
