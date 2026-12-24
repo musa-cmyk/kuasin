@@ -111,6 +111,8 @@ val salinWeb by tasks.registering(Sync::class) {
         into("model")
     }
     from(layout.buildDirectory.file("generated/lisensi/lisensi-android.txt"))
+    // Isinya dari repo ONNX Runtime versi yang sama. Ganti berkas ini kalau versinya dinaikkan.
+    from(rootProject.file("lisensi/onnxruntime.txt"))
 }
 
 // ---------------------------------------------------------------- lisensi
@@ -146,11 +148,13 @@ val lisensiAndroid by tasks.registering {
             return namaLisensi(pom(induk.anak("groupId")!!.textContent, induk.anak("artifactId")!!.textContent, induk.anak("version")!!.textContent))
         }
         val masalah = mutableListOf<String>()
+        val versiOrt = rootProject.file("lisensi/onnxruntime.txt").useLines { it.first() }
         val baris = configurations.getByName("releaseRuntimeClasspath").incoming.resolutionResult.allComponents
             .mapNotNull { it.id as? ModuleComponentIdentifier }
             .filter { it.module.endsWith("-bom").not() && it.module != "compose-bom" }
             .sortedBy { it.group + it.module }
             .map { id ->
+                if (id.module == "onnxruntime-android" && !versiOrt.contains(" ${id.version} ")) masalah += "lisensi/onnxruntime.txt bukan untuk versi ${id.version}"
                 val nama = namaLisensi(pom(id.group, id.module, id.version))
                 val baku = nama?.let(::lisensiBaku)
                 if (baku == null) masalah += "${id.group}:${id.module}:${id.version} (${nama ?: "tidak tertulis"})"

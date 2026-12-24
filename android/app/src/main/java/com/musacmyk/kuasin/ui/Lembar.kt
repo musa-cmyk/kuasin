@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -122,6 +125,7 @@ fun LembarStandar(induk: MainActivity, lembar: Lembar, standar: StandarState, pi
             Text(judul(lembar), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             TombolIkon("tutup", t("Tutup"), tutup)
         }
+        if (lembar == Lembar.LISENSI) return@ModalBottomSheet IsiLisensi()
         // Setiap lembar mulai dari atas, bukan dari letak gulir lembar sebelumnya
         val gulir = rememberScrollState()
         LaunchedEffect(lembar) { gulir.scrollTo(0) }
@@ -132,7 +136,7 @@ fun LembarStandar(induk: MainActivity, lembar: Lembar, standar: StandarState, pi
                 Lembar.PENGATURAN -> IsiPengaturan(induk, standar, pindah)
                 Lembar.DUKUNG -> IsiDukung(induk, standar)
                 Lembar.TENTANG -> IsiTentang(standar, pindah)
-                Lembar.LISENSI -> IsiLisensi()
+                Lembar.LISENSI -> Unit
                 Lembar.LAPORAN -> IsiLaporan()
                 Lembar.SEMUA -> IsiSemua(induk, tutup)
             }
@@ -397,21 +401,20 @@ private fun ColumnScope.IsiTentang(standar: StandarState, pindah: (Lembar) -> Un
     Keterangan(t("Aplikasi ini disediakan apa adanya, tanpa jaminan."), Modifier.padding(top = 12.dp))
 }
 
+/** Ribuan baris: hanya yang terlihat yang digambar. */
 @Composable
 private fun IsiLisensi() {
     val context = LocalContext.current
-    val isi by produceState<List<String>?>(null) {
+    val isi by produceState(emptyList<String>()) {
         value = withContext(Dispatchers.IO) {
-            listOf("lisensi-android.txt", "web/THIRD_PARTY_LICENSES.txt").flatMap { nama ->
-                runCatching { context.assets.open(nama).bufferedReader().use { it.readText() } }.getOrDefault("").split(Regex("\n{3,}"))
-            }.filter { it.isNotBlank() }
+            listOf("lisensi-android.txt", "web/THIRD_PARTY_LICENSES.txt", "onnxruntime.txt").flatMap { nama ->
+                runCatching { context.assets.open(nama).bufferedReader().use { it.readLines() } }.getOrDefault(emptyList()) + ""
+            }.chunked(20).map { it.joinToString("\n") }
         }
     }
-    // Dipotong per bagian: satu Text raksasa membuat layar tersendat
-    isi?.forEach { bagian ->
-        bagian.trim().lines().chunked(60).forEach { Text(it.joinToString("\n"), style = MaterialTheme.typography.bodySmall) }
-        Spacer(Modifier.height(16.dp))
-    } ?: Keterangan(t("Memuat"))
+    LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)) {
+        items(isi) { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
 }
 
 @Composable

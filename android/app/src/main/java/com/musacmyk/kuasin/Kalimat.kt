@@ -136,7 +136,6 @@ val EN: Map<String, String> = mapOf(
     "Lisensi komponen" to "Component licenses",
     "Pustaka, huruf, dan model AI di dalam aplikasi" to "Libraries, fonts, and AI models inside the app",
     "Aplikasi ini disediakan apa adanya, tanpa jaminan." to "This app is provided as is, without warranty.",
-    "Memuat" to "Loading",
 
     // Laporan
     "Laporkan masalah" to "Report a problem",

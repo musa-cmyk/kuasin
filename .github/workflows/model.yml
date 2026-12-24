@@ -1,32 +1,47 @@
 name: Model AI
 
-# Menaruh model hapus objek di rilis "model-1". Isinya dicocokkan dengan sidik jari yang tertulis di kode aplikasi.
-# Model hapus latar dibuat dengan model/konversi.py dan diunggah ke rilis yang sama.
+# Menyiapkan dua model AI yang diunduh aplikasi, dan mencocokkan isinya dengan sidik jari di kode aplikasi.
+# Dipanggil android.yml; penerbitannya ke rilis "model-1" juga di sana.
 on:
+  workflow_call:
   workflow_dispatch:
-  push:
-    branches: [ main ]
-    paths: [ ".github/workflows/model.yml" ]
 
 permissions:
-  contents: write
-
-env:
-  GH_TOKEN: ${{ github.token }}
-  SIDIK: 593eba0b7e04730f1b61c0a3cbca68d97d8d6a7ff5c6a44a7b9d7fcd880fc5ae
+  contents: read
 
 jobs:
-  model:
+  siapkan:
+    name: Siapkan model
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Ambil MI-GAN (MIT) dan cocokkan isinya
+      - id: simpanan
+        uses: actions/cache@v4
+        with:
+          path: hasil
+          key: model-${{ hashFiles('model/SHA256SUMS', 'model/konversi.py') }}
+      - uses: actions/setup-python@v6
+        if: steps.simpanan.outputs.cache-hit != 'true'
+        with: { python-version: "3.13" }
+      - name: Konversi BiRefNet lite (MIT)
+        if: steps.simpanan.outputs.cache-hit != 'true'
         run: |
-          curl -fsSL --retry 5 -o hapus-objek.onnx \
+          git clone -q https://github.com/ZhengPeng7/BiRefNet asal
+          git -C asal checkout -q f795b9a2a2a864aee77c33c8fe4d51348f720fbf
+          curl -fsSL --retry 5 -o bobot.pth https://github.com/ZhengPeng7/BiRefNet/releases/download/v1/BiRefNet-general-bb_swin_v1_tiny-epoch_232.pth
+          pip install -q torch==2.16.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q onnx==1.24.0 einops==0.8.2 timm==1.0.32 kornia==0.9.2 opencv-python-headless
+          python model/konversi.py asal bobot.pth hasil
+      - name: Ambil MI-GAN (MIT)
+        if: steps.simpanan.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 5 -o hasil/hapus-objek.onnx \
             https://huggingface.co/viliusl/minipaint-models/resolve/0c54b516aa95c0382c7302ccd11f94d0eb14b553/migan.onnx
-          echo "$SIDIK  hapus-objek.onnx" | sha256sum -c
-      - name: Terbitkan
-        run: |
-          gh release view model-1 >/dev/null 2>&1 || gh release create model-1 --prerelease --latest=false \
-            --title "Model AI untuk Kuasin" --notes-file model/RILIS.md
-          gh release upload model-1 hapus-objek.onnx --clobber
+      - name: Cocokkan isinya
+        run: cd hasil && sha256sum -c ../model/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: |
+            hasil/hapus-latar.bin
+            hasil/hapus-objek.onnx

@@ -10,6 +10,9 @@ permissions:
   contents: read
 
 jobs:
+  model:
+    uses: ./.github/workflows/model.yml
+
   apk:
     name: APK
     runs-on: ubuntu-latest
@@ -79,7 +82,7 @@ jobs:
 
   emulator:
     name: Uji di Android ${{ matrix.nama }}
-    needs: apk
+    needs: [ apk, model ]
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -91,6 +94,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: { name: uji, path: apk }
+      - uses: actions/download-artifact@v4
+        with: { name: model, path: model-uji }
       - run: pip install -q websocket-client pillow pillow-heif piexif
       - name: Aktifkan KVM
         run: |
@@ -118,9 +123,24 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: { name: rilis, path: out }
+      - uses: actions/download-artifact@v4
+        with: { name: model, path: model-ai }
+      # Model AI harus sudah ada sebelum aplikasinya terbit. Isinya tidak pernah berubah, jadi cukup sekali.
+      - name: Rilis model AI
+        run: |
+          (cd model-ai && sha256sum -c ../model/SHA256SUMS)
+          gh release view model-1 >/dev/null 2>&1 || gh release create model-1 --prerelease --latest=false \
+            --title "Model AI untuk Kuasin" --notes-file model/RILIS.md
+          for f in hapus-latar.bin hapus-objek.onnx; do
+            gh release view model-1 --json assets --jq '.assets[].name' | grep -qx "$f" || gh release upload model-1 "model-ai/$f"
+          done
       # Nama tetap, supaya link dari "Bagikan aplikasi" selalu menuju APK terbaru
       - run: cp out/Kuasin-HP-arm64-*.apk out/Kuasin.apk && ls -la out
       - uses: softprops/action-gh-release@v2

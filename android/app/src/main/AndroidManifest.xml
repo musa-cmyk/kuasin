@@ -8,6 +8,9 @@
     <!-- Hanya Android 8 dan 9 yang memerlukannya untuk menyimpan ke Pictures/Kuasin -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
+    <!-- Diminta hanya saat pengguna memilih "Sertakan lokasi foto" -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+
     <queries>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
     </queries>

@@ -1,2 +1,341 @@
 #!/usr/bin/env python3
-print("menyusul")
+"""Uji Kuasin di emulator seperti dipakai pengguna: buka, sunting, simpan, tutup paksa, 50 MP, HEIC, tanpa internet, AI.
+Pakai: alur.py <app-debug.apk> <folder hasil>. Foto ujinya dibuat di sini, bukan foto orang.
+Copyright (C) 2026 musa-cmyk · Ruang Digital, SPDX-License-Identifier: GPL-3.0-or-later"""
+import hashlib, io, json, os, random, re, subprocess, sys, time, traceback, urllib.request
+import piexif, pillow_heif, websocket
+from PIL import Image, ImageDraw, ImageFilter
+
+APK, HASIL = sys.argv[1], sys.argv[2]
+PAKET = "com.musacmyk.kuasin"
+FOTO = "/tmp/foto-uji"
+MODEL = "model-uji"
+os.makedirs(HASIL, exist_ok=True); os.makedirs(FOTO, exist_ok=True)
+gagal, laporan = [], []
+
+# ---------------------------------------------------------------- alat bantu
+
+def adb(*a, batas=180):
+    return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=batas, errors="replace").stdout
+def sh(perintah, batas=180): return adb("shell", perintah, batas=batas)
+def gambar(nama):
+    data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout
+    open(f"{HASIL}/{nama}.png", "wb").write(data)
+    return Image.open(io.BytesIO(data)).convert("RGB")
+def cek(nama, lulus, info=""):
+    baris = ("LULUS  " if lulus else "GAGAL  ") + nama + (f"  [{info}]" if info != "" else "")
+    print(baris, flush=True); laporan.append(baris)
+    if not lulus:
+        gagal.append(nama); gambar(f"gagal-{len(gagal)}")
+def layar(): sh("uiautomator dump /sdcard/u.xml"); return adb("exec-out", "cat", "/sdcard/u.xml")
+def cari(teks, isi=None, persis=False):
+    pola = re.escape(teks) if persis else r'[^"]*' + re.escape(teks) + r'[^"]*'
+    m = re.search(r'(?:text|content-desc)="' + pola + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', isi or layar())
+    return m and ((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2)
+def tunggu(teks, detik=25, persis=False):
+    akhir = time.time() + detik
+    while time.time() < akhir:
+        p = cari(teks, persis=persis)
+        if p: return p
+        time.sleep(0.7)
+def ketuk(teks, detik=25, persis=False):
+    p = tunggu(teks, detik, persis)
+    if p: sh(f"input tap {p[0]} {p[1]}")
+    return bool(p)
+def buka_aplikasi(lewati=True):
+    sh(f"am start -W -n {PAKET}/.MainActivity"); time.sleep(3)
+    if lewati: tunggu("Foto asli di galeri", 30)
+def tutup_paksa(): lepas_halaman(); sh(f"am force-stop {PAKET}"); time.sleep(1.5)
+def hidup(): return bool(sh(f"pidof {PAKET}").strip())
+
+_ws = None
+def lepas_halaman():
+    global _ws
+    if _ws: _ws.close()
+    _ws = None
+def halaman():
+    global _ws
+    if _ws: return _ws
+    akhir = time.time() + 40
+    while time.time() < akhir:
+        pid = sh(f"pidof {PAKET}").split()
+        for satu in pid:
+            adb("forward", "tcp:9333", f"localabstract:webview_devtools_remote_{satu}")
+            try:
+                daftar = json.load(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=5))
+                hal = next(t for t in daftar if "kuasin.html" in t["url"])
+                _ws = websocket.create_connection(hal["webSocketDebuggerUrl"], suppress_origin=True, timeout=300)
+                return _ws
+            except Exception: pass
+        time.sleep(1)
+    raise RuntimeError("halaman sunting tidak bisa dihubungi")
+_n = 0
+def js(kode):
+    """menjalankan kode di halaman dan mengembalikan hasilnya (promise ditunggu)"""
+    global _n
+    for ulang in range(2):
+        try:
+            ws = halaman(); _n += 1
+            ws.send(json.dumps({"id": _n, "method": "Runtime.evaluate", "params": {"expression": kode, "awaitPromise": True, "returnByValue": True, "userGesture": True}}))
+            while True:
+                j = json.loads(ws.recv())
+                if j.get("id") == _n: break
+            r = j.get("result", {})
+            if "exceptionDetails" in r: raise RuntimeError(r["exceptionDetails"].get("exception", {}).get("description", str(r))[:300])
+            return r.get("result", {}).get("value")
+        except (websocket.WebSocketException, OSError):
+            lepas_halaman()
+            if ulang: raise
+def js_tunggu(kode, detik=30, jeda=0.5):
+    akhir = time.time() + detik
+    while time.time() < akhir:
+        v = js(kode)
+        if v: return v
+        time.sleep(jeda)
+    return None
+def tekan(pemilih, teks=None, detik=20):
+    """menekan tombol di halaman sunting: pemilih CSS, dan tulisannya kalau perlu"""
+    syarat = f"&&(e.textContent.trim()==={json.dumps(teks)}||e.getAttribute('aria-label')==={json.dumps(teks)})" if teks else ""
+    return bool(js_tunggu(f"(()=>{{const e=[...document.querySelectorAll({json.dumps(pemilih)})].find(e=>e.getClientRects().length&&!e.disabled{syarat});if(e)e.click();return !!e}})()", detik))
+def ukuran(): return js("[window.AppConfig.WIDTH, window.AppConfig.HEIGHT]")
+def sunting_terbuka(detik=60):
+    """layar sunting tampil di layar, dan fotonya sudah termuat"""
+    akhir = time.time() + detik
+    while time.time() < akhir:
+        if hidup() and js("document.visibilityState=='visible'&&!document.getElementById('k-app').classList.contains('k-tanpafoto')") and not cari("Foto asli di galeri"): return True
+        time.sleep(1)
+    return False
+def warna(x, y):
+    return js(f"(()=>{{const k=Object.assign(document.createElement('canvas'),{{width:AppConfig.WIDTH,height:AppConfig.HEIGHT}}),c=k.getContext('2d');Layers.convert_layers_to_canvas(c,null,false);return [...c.getImageData({x},{y},1,1).data]}})()")
+def mirip(a, b, beda=14): return bool(a) and all(abs(p - q) <= beda for p, q in zip(a[:3], b[:3]))
+
+def pindai(): sh("content call --uri content://media --method scan_volume --arg external_primary"); time.sleep(2)
+def alamat(nama):
+    m = re.search(r"_id=(\d+)", sh(f"content query --uri content://media/external/images/media --projection _id --where \"_display_name='{nama}'\""))
+    return m and f"content://media/external/images/media/{m[1]}"
+def dari_bagikan(nama, mime, aksi="android.intent.action.SEND"):
+    """seperti menu Bagikan aplikasi lain: alamat fotonya diberi izin baca untuk Kuasin"""
+    a = alamat(nama)
+    return sh(f"am start -W -n {PAKET}/.MainActivity -a {aksi} -d {a} -t {mime} --eu android.intent.extra.STREAM {a} --grant-read-uri-permission")
+def isi_galeri(): return [b for b in sh("ls -1t /sdcard/Pictures/Kuasin 2>/dev/null").splitlines() if b.strip()]
+def ambil(nama):
+    adb("pull", f"/sdcard/Pictures/Kuasin/{nama}", f"{HASIL}/simpan-{nama}"); return f"{HASIL}/simpan-{nama}"
+def simpan(jenis=None, lokasi=False):
+    lama = set(isi_galeri())
+    tekan(".k-simpan"); js_tunggu("!!document.querySelector('#k-lembar .k-utama')")
+    if jenis: tekan("#k-lembar .k-chip", jenis)
+    if lokasi: js("document.querySelector('#k-lembar input[type=checkbox]').click()"); time.sleep(2)
+    if lokasi and tunggu("llow", 4): ketuk("Allow", 5, True); time.sleep(3)
+    tekan("#k-lembar .k-utama")
+    ok = js_tunggu("document.querySelector('.k-tanya')?.textContent.includes('Foto tersimpan')", 120)
+    baru = [b for b in isi_galeri() if b not in lama]
+    if ok: gambar("tersimpan"); tekan(".k-tanya button", "Lanjut menyunting")
+    return ambil(baru[0]) if baru else None
+def bagian(nama):
+    print(f"\n== {nama}", flush=True); laporan.append(f"== {nama}")
+def coba(fungsi):
+    try: fungsi()
+    except Exception as g:
+        traceback.print_exc(); cek(f"{fungsi.__name__} berjalan sampai selesai", False, str(g)[:200])
+
+# ---------------------------------------------------------------- foto uji
+
+def empat_warna(w, h):
+    g = Image.new("RGB", (w, h)); d = ImageDraw.Draw(g)
+    for i, c in enumerate([(192, 48, 32), (32, 144, 64), (48, 80, 192), (128, 128, 128)]):
+        d.rectangle([i % 2 * w // 2, i // 2 * h // 2, (i % 2 + 1) * w // 2, (i // 2 + 1) * h // 2], fill=c)
+    return g
+tegak = empat_warna(1200, 1600)
+exif = piexif.dump({"0th": {piexif.ImageIFD.Orientation: 6, piexif.ImageIFD.Make: b"Uji"}, "GPS": {
+    piexif.GPSIFD.GPSLatitudeRef: b"S", piexif.GPSIFD.GPSLatitude: ((7, 1), (24, 1), (0, 1)),
+    piexif.GPSIFD.GPSLongitudeRef: b"E", piexif.GPSIFD.GPSLongitude: ((110, 1), (42, 1), (0, 1))}})
+tegak.transpose(Image.Transpose.ROTATE_90).save(f"{FOTO}/tegak.jpg", quality=95, exif=exif)  # disimpan rebah, seperti kamera HP
+t = Image.new("RGBA", (900, 900), (0, 0, 0, 0)); ImageDraw.Draw(t).ellipse([250, 250, 650, 650], fill=(32, 144, 64, 255)); t.save(f"{FOTO}/transparan.png")
+acak = random.Random(7); kecil = Image.new("RGB", (816, 612)); kecil.putdata([(acak.randrange(256), i // 816 % 256, i % 816 % 256) for i in range(816 * 612)])
+kecil.resize((8160, 6120), Image.Resampling.BICUBIC).save(f"{FOTO}/besar.jpg", quality=92)
+pillow_heif.from_pillow(empat_warna(1600, 1200)).save(f"{FOTO}/apel.heic", quality=80)
+# Cangkir di meja: benda jelas untuk hapus latar, dan bercak kecil untuk hapus objek
+c = Image.new("RGB", (1200, 1200)); d = ImageDraw.Draw(c)
+for y in range(1200): d.line([0, y, 1200, y], fill=(205 - y // 20, 196 - y // 24, 180 - y // 28) if y < 800 else (120, 84, 56))
+d.ellipse([380, 900, 860, 1000], fill=(80, 54, 34)); c = c.filter(ImageFilter.GaussianBlur(9)); d = ImageDraw.Draw(c)
+d.ellipse([740, 520, 940, 780], outline=(196, 40, 36), width=44); d.rounded_rectangle([380, 420, 800, 940], 70, fill=(206, 46, 40))
+d.ellipse([380, 380, 800, 470], fill=(232, 90, 80)); d.ellipse([405, 395, 775, 455], fill=(62, 34, 20)); d.rounded_rectangle([420, 520, 460, 860], 20, fill=(236, 112, 100))
+d.ellipse([130, 200, 180, 250], fill=(30, 30, 30))
+c.filter(ImageFilter.GaussianBlur(1)).save(f"{FOTO}/cangkir.jpg", quality=95)
+
+# ---------------------------------------------------------------- persiapan
+
+adb("root"); time.sleep(4); adb("wait-for-device")
+sh("settings put global hide_error_dialogs 1"); sh("settings put system accelerometer_rotation 0"); sh("cmd uimode night no")
+time.sleep(20)
+adb("uninstall", PAKET); print(adb("install", APK, batas=400))
+sh("mkdir -p /sdcard/DCIM/Camera")
+for f in os.listdir(FOTO): adb("push", f"{FOTO}/{f}", "/sdcard/DCIM/Camera/")
+pindai()
+sidik_asli = {f: hashlib.sha256(open(f"{FOTO}/{f}", "rb").read()).hexdigest() for f in os.listdir(FOTO)}
+versi_webview = re.search(r"versionName=(\S+)", sh("dumpsys package com.google.android.webview") or "versionName=?")
+print("WebView", versi_webview and versi_webview[1], "| RAM", sh("grep MemTotal /proc/meminfo").strip())
+
+def layar_utama():
+    bagian("Layar utama")
+    sh("settings put global animator_duration_scale 1")
+    sh(f"am start -n {PAKET}/.MainActivity"); time.sleep(1.2); gambar("01-pembuka")
+    cek("layar utama tampil sendiri setelah pembuka", bool(tunggu("Foto asli di galeri", 30)))
+    sh("settings put global animator_duration_scale 0"); gambar("02-utama")
+    for nama in ("Kamera", "Tempel", "Kosong", "by musa-cmyk"): cek(f"ada tulisan {nama}", bool(cari(nama)))
+    ketuk("Switch to English"); cek("bahasa Inggris", bool(tunggu("Open a photo", 8))); gambar("03-inggris"); ketuk("Ganti ke Indonesia")
+    ketuk("Gelap" if cari("Gelap", persis=True) else "Terang", persis=True); time.sleep(1.5); gambar("04-tema-lain"); ketuk("Terang", 5, True) or ketuk("Gelap", 5, True)
+    ketuk("Bagikan aplikasi"); cek("lembar bagikan", bool(tunggu("Kirim aplikasinya", 10))); gambar("05-bagikan")
+    ketuk("Kirim aplikasinya"); time.sleep(8); gambar("06-kirim-apk")
+    asal = sh(f"sha256sum $(pm path {PAKET} | sed 's/package://')").split(); kirim = sh(f"sha256sum /data/data/{PAKET}/cache/bagikan/*.apk").split()
+    cek("APK yang dibagikan sama dengan yang terpasang", bool(asal and kirim) and asal[0] == kirim[0], kirim[-1] if kirim else "tidak ada")
+    sh("input keyevent BACK"); time.sleep(2)
+    if cari("Kirim aplikasinya"): sh("input keyevent BACK"); time.sleep(1)
+    ketuk("Info dan pembaruan"); cek("lonceng menampilkan pengumuman", bool(tunggu("Periksa sekarang", 10))); time.sleep(3); gambar("07-lonceng"); ketuk("Tutup", 5, True); time.sleep(1)
+    ketuk("Pengaturan"); cek("pengaturan", bool(tunggu("Model AI di HP", 10))); gambar("08-pengaturan")
+    sh("input swipe 540 1900 540 700 300"); time.sleep(1)
+    ketuk("Tentang Kuasin"); cek("tentang menyebut pembuat dan miniPaint", bool(tunggu("Dibuat oleh musa-cmyk", 10)) and bool(cari("Berbasis miniPaint"))); gambar("09-tentang")
+    sh("input swipe 540 1900 540 900 300"); time.sleep(1); ketuk("Lisensi komponen"); cek("lisensi komponen terbaca", bool(tunggu("Pustaka Android", 10))); gambar("10-lisensi")
+    ketuk("Tutup", 5, True); time.sleep(1); ketuk("Pengaturan"); sh("input swipe 540 1900 540 700 300"); time.sleep(1)
+    ketuk("Dukung pengembang"); cek("dukungan", bool(tunggu("Buka Saweria", 10))); gambar("11-dukung")
+    sh("input swipe 540 1900 540 700 300"); time.sleep(1); ketuk("Simpan gambar QR"); time.sleep(3)
+    cek("gambar QR masuk galeri", any("QR" in n for n in isi_galeri())); ketuk("Tutup", 5, True); time.sleep(1)
+
+def galeri():
+    bagian("Buka dari galeri, sunting, simpan, buka lagi")
+    ketuk("Buka foto"); time.sleep(4); gambar("12-pemilih-foto")
+    p = re.search(r'content-desc="[^"]*(?:Photo taken|Foto)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', layar())
+    if p: sh(f"input tap {(int(p[1]) + int(p[3])) // 2} {(int(p[2]) + int(p[4])) // 2}")
+    cek("foto dari galeri terbuka", bool(p) and sunting_terbuka(), ukuran() if p else "pemilih foto tidak dikenali")
+    if not p: sh("input keyevent BACK")
+
+def bagikan_ke_kuasin():
+    bagian("Dari menu Bagikan: arah, simpan, lokasi")
+    dari_bagikan("tegak.jpg", "image/jpeg")
+    cek("foto dari menu Bagikan terbuka", sunting_terbuka())
+    cek("arah foto benar", js_tunggu("AppConfig.WIDTH==1200&&AppConfig.HEIGHT==1600", 15) and mirip(warna(100, 100), (192, 48, 32)) and mirip(warna(1100, 1500), (128, 128, 128)), f"{ukuran()} {warna(100, 100)}")
+    gambar("13-sunting")
+    tekan("[data-alat=filter]"); time.sleep(2); gambar("14-filter"); tekan("#k-lembar .k-gambar", "Kopi") or tekan("#k-lembar .k-gambar:nth-child(4)"); time.sleep(1); tekan("#k-lembar [aria-label=Pakai]"); time.sleep(1)
+    kopi = warna(100, 100)
+    cek("filter mengubah foto", not mirip(kopi, (192, 48, 32), 4), kopi)
+    f = simpan("JPG")
+    cek("tersimpan di Pictures/Kuasin", bool(f), f)
+    if f:
+        g = Image.open(f); ex = piexif.load(g.info["exif"]) if "exif" in g.info else {}
+        cek("ukuran dan warna berkas sama dengan layar", g.size == (1200, 1600) and mirip(g.convert("RGB").getpixel((100, 100)), kopi), f"{g.size} {g.getpixel((100, 100))}")
+        cek("lokasi tidak ikut tersimpan", not ex.get("GPS"), ex.get("GPS"))
+    if js("(async()=>{Kuasin.simpan();await new Promise(r=>setTimeout(r,1500));const a=!!document.querySelector('#k-lembar input[type=checkbox]');Kuasin.kembali();return a})()"):
+        time.sleep(1); f2 = simpan("JPG", lokasi=True)
+        gps = piexif.load(f2).get("GPS") if f2 else None
+        cek("lokasi ikut kalau diminta", bool(gps) and gps.get(piexif.GPSIFD.GPSLatitude, ((0, 1),))[0][0] == 7, gps)
+    else: cek("pilihan Sertakan lokasi muncul untuk foto berlokasi", False)
+    if f:
+        nama = os.path.basename(f).replace("simpan-", ""); pindai(); dari_bagikan(nama, "image/jpeg", "android.intent.action.VIEW")
+        time.sleep(3); cek("hasil simpan bisa dibuka lagi", js_tunggu("AppConfig.HEIGHT==1600", 20) and mirip(warna(100, 100), kopi), warna(100, 100))
+    for n, sidik in sidik_asli.items():
+        if sh(f"sha256sum /sdcard/DCIM/Camera/{n}").split()[:1] != [sidik]: cek(f"foto asli {n} tidak berubah", False)
+    cek("semua foto asli tidak berubah", not any("foto asli" in g for g in gagal))
+
+def transparan():
+    bagian("PNG transparan")
+    dari_bagikan("transparan.png", "image/png"); js_tunggu("AppConfig.WIDTH==900", 30); time.sleep(1); gambar("15-transparan")
+    f = simpan(); g = f and Image.open(f)
+    cek("transparansi PNG tetap", bool(g) and g.mode == "RGBA" and g.getpixel((10, 10))[3] == 0 and g.getpixel((450, 450)) == (32, 144, 64, 255), f and f"{f} {g.mode} {g.getpixel((10, 10))}")
+
+def tombol_kembali():
+    bagian("Tombol kembali")
+    tekan("[data-alat=putar]"); time.sleep(1); sh("input keyevent BACK"); time.sleep(1)
+    cek("kembali menutup panel dulu", js("document.getElementById('k-lembar').hidden") is True)
+    tekan("[data-alat=putar]"); tekan("#k-lembar button", "Balik datar"); time.sleep(1); tekan("#k-lembar [aria-label=Pakai]"); time.sleep(1)
+    sh("input keyevent BACK"); time.sleep(1); cek("lalu bertanya", "Keluar dari foto ini?" in (js("document.querySelector('.k-tanya')?.textContent||''") or "")); gambar("16-tanya-keluar")
+    tekan(".k-tanya button", "Keluar"); cek("kembali ke layar utama", bool(tunggu("Lanjutkan", 15))); gambar("17-lanjutkan")
+
+def putar_layar():
+    bagian("Layar diputar")
+    dari_bagikan("tegak.jpg", "image/jpeg"); js_tunggu("AppConfig.HEIGHT==1600", 30)
+    tekan("[data-alat=putar]"); tekan("#k-lembar button", "Balik datar"); time.sleep(1); tekan("#k-lembar [aria-label=Pakai]"); time.sleep(1)
+    sebelum = warna(100, 100)
+    sh("settings put system user_rotation 1"); time.sleep(4); gambar("18-rebah")
+    cek("foto dan suntingan tetap setelah layar rebah", ukuran() == [1200, 1600] and warna(100, 100) == sebelum, f"{ukuran()} {sebelum}")
+    cek("foto muat di layar rebah", js("(()=>{const r=document.getElementById('canvas_minipaint').getBoundingClientRect();return r.width>50&&r.right<=innerWidth+2&&r.bottom<=innerHeight+2})()"))
+    sh("settings put system user_rotation 0"); time.sleep(3)
+
+def tutup_mendadak():
+    bagian("Ditutup paksa lalu dilanjutkan")
+    js("Kuasin.aturMode(true)"); time.sleep(1.5); gambar("19-lengkap"); js("Kuasin.aturMode(false)"); time.sleep(1)
+    tekan("[data-alat=teks]"); time.sleep(1); js("(()=>{const t=document.querySelector('#k-lembar textarea');t.value='Halo Kuasin';t.dispatchEvent(new Event('input',{bubbles:true}))})()"); time.sleep(1); tekan("#k-lembar [aria-label=Pakai]")
+    time.sleep(8)  # simpan otomatis, tanpa dipancing
+    lapis = js("AppConfig.layers.map(l=>l.name+l.type).join()"); titik = warna(100, 100)
+    lepas_halaman(); sh(f"kill -9 $(pidof {PAKET})"); time.sleep(3)
+    buka_aplikasi(); cek("pekerjaan ditawarkan di Lanjutkan", bool(cari("Lanjutkan", persis=True))); gambar("20-setelah-mati")
+    p = tunggu("layer", 5); sh(f"input tap {p[0]} {p[1]}") if p else None
+    cek("proyek terbuka lagi", sunting_terbuka())
+    cek("layer dan suntingan kembali", js("AppConfig.layers.map(l=>l.name+l.type).join()") == lapis and mirip(warna(100, 100), titik, 2), lapis); gambar("21-dilanjutkan")
+
+def besar():
+    bagian("Foto 50 MP dan HEIC")
+    mulai = time.time(); dari_bagikan("besar.jpg", "image/jpeg")
+    ok = js_tunggu("AppConfig.WIDTH>4000&&!document.getElementById('k-app').classList.contains('k-tanpafoto')", 120); lama = time.time() - mulai
+    w, h = ukuran(); time.sleep(1); gambar("22-besar")
+    cek("foto 50 MP terbuka tanpa berhenti", bool(ok) and hidup(), f"{w} x {h} = {w * h / 1e6:.1f} MP dalam {lama:.0f} detik")
+    if w * h < 45e6: cek("pengguna diberi tahu fotonya dikecilkan", "dikecilkan" in (js("document.getElementById('k-pesan')?.textContent||''") or ""))
+    tekan("[data-alat=putar]"); tekan("#k-lembar button", "Balik datar"); time.sleep(3); tekan("#k-lembar [aria-label=Pakai]"); time.sleep(2)
+    f = simpan("JPG"); cek("foto besar tersimpan utuh", bool(f) and Image.open(f).size == (w, h), f and f"{os.path.getsize(f) / 1e6:.1f} MB")
+    if f: os.remove(f)
+    dari_bagikan("apel.heic", "image/heic"); js_tunggu("AppConfig.WIDTH==1600", 60)
+    cek("foto HEIC terbuka", ukuran() == [1600, 1200] and mirip(warna(100, 100), (192, 48, 32), 20), f"{ukuran()} {warna(100, 100)}"); gambar("23-heic")
+
+def tanpa_internet():
+    bagian("Mode pesawat")
+    tutup_paksa(); sh("cmd connectivity airplane-mode enable"); time.sleep(4)
+    buka_aplikasi(); dari_bagikan("tegak.jpg", "image/jpeg"); sunting_terbuka(); js_tunggu("AppConfig.HEIGHT==1600", 30)
+    tekan("[data-alat=cahaya]"); time.sleep(1)
+    js("(()=>{const m=document.querySelector('#k-lembar input[type=range]');m.value=40;m.dispatchEvent(new Event('input',{bubbles:true}));m.dispatchEvent(new Event('change',{bubbles:true}))})()"); time.sleep(1); tekan("#k-lembar [aria-label=Pakai]"); time.sleep(1)
+    f = simpan("JPG"); cek("buka, sunting, simpan tanpa internet", bool(f))
+    sh(f"rm -rf /data/data/{PAKET}/files/model"); tekan("[data-alat=latar]"); time.sleep(1); gambar("24-hapus-latar"); tekan("#k-lembar .k-utama"); time.sleep(3); gambar("25-izin-unduh")
+    teks = js("[...document.querySelectorAll('.k-tanya,#popups .popup')].map(e=>e.textContent).join(' ')") or ""
+    cek("izin diminta dan ukurannya disebut sebelum mengunduh", "MB" in teks, teks[:160])
+    js("(()=>{const e=[...document.querySelectorAll('.k-tanya button,#popups button')].find(e=>/unduh|ok/i.test(e.textContent));e&&e.click()})()"); time.sleep(5); gambar("26-gagal-unduh")
+    cek("tanpa internet, aplikasi menjelaskan dan tetap hidup", hidup() and "internet" in (js("document.body.innerText") or "").lower())
+    js("Kuasin.kembali()"); sh("cmd connectivity airplane-mode disable"); time.sleep(8)
+
+def ai():
+    bagian("AI di HP")
+    folder = f"/data/data/{PAKET}/files/model"
+    pemilik = sh(f"stat -c %u /data/data/{PAKET}").strip()
+    sh(f"mkdir -p {folder}")
+    for f in ("hapus-latar.bin", "hapus-objek.onnx"): adb("push", f"{MODEL}/{f}", f"{folder}/{f}", batas=300)
+    sh(f"chown -R {pemilik}:{pemilik} {folder}; restorecon -R {folder}")
+    dari_bagikan("cangkir.jpg", "image/jpeg"); js_tunggu("AppConfig.WIDTH==1200&&AppConfig.HEIGHT==1200", 30)
+    for mutu in ("cepat", "teliti"):
+        sh("logcat -c")
+        tekan("[data-alat=latar]"); time.sleep(1)
+        js(f"[...document.querySelectorAll('#k-lembar input[name=mutu]')][{1 if mutu == 'teliti' else 2}].click()")
+        mulai = time.time(); tekan("#k-lembar .k-utama")
+        ok = js_tunggu("document.querySelector('#k-lembar')?.textContent.includes('Latar baru')", 240); lama = time.time() - mulai; time.sleep(1); gambar(f"27-latar-{mutu}")
+        sudut, tengah = (warna(40, 40), warna(600, 700)) if ok else (None, None)
+        waktu = re.findall(r"AI (\S+ \d+ ms)", sh("logcat -d -s KuasinUji"))
+        cek(f"hapus latar {mutu}: latar hilang, cangkir tetap", bool(ok) and sudut[3] < 20 and tengah[3] > 235, f"sudut {sudut}, cangkir {tengah}, {lama:.0f} detik, {waktu}")
+        tekan("#k-lembar button", "Kembalikan latar asli"); time.sleep(1.5); js("Kuasin.kembali()") if js("!document.getElementById('k-lembar').hidden") else None; time.sleep(1)
+    # Bercak hitam di tembok disapu dengan jari sungguhan
+    tekan("[data-alat=objek]"); time.sleep(2)
+    m = re.search(r'class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]', layar()); atas = (int(m[1]), int(m[2])) if m else (0, 0)
+    def titik(x, y):
+        a = js(f"(()=>{{const r=document.getElementById('canvas_minipaint').getBoundingClientRect(),s=visualViewport.scale*devicePixelRatio;return [(r.left+{x}*AppConfig.ZOOM)*s,(r.top+{y}*AppConfig.ZOOM)*s]}})()"); return round(a[0] + atas[0]), round(a[1] + atas[1])
+    sebelum = warna(155, 225); a, b = titik(135, 225), titik(178, 225); sh(f"input swipe {a[0]} {a[1]} {b[0]} {b[1]} 700")
+    akhir = time.time() + 120
+    while time.time() < akhir and mirip(warna(155, 225), sebelum, 30): time.sleep(2)
+    time.sleep(1); sesudah = warna(155, 225); gambar("28-hapus-objek")
+    cek("hapus objek AI: bercak hilang", mirip(sesudah, (194, 187, 172), 25), f"{sebelum} jadi {sesudah}"); js("Kuasin.kembali()"); time.sleep(1)
+    js("Kuasin.buka(new Blob([]),'x').catch(()=>0)")  # berkas rusak tidak boleh menjatuhkan halaman
+    cek("berkas rusak ditolak dengan pesan", "tidak bisa dibuka" in (js("document.getElementById('k-pesan')?.textContent||''") or ""))
+
+for uji in (layar_utama, galeri, bagikan_ke_kuasin, transparan, tombol_kembali, putar_layar, tutup_mendadak, besar, tanpa_internet, ai): coba(uji)
+
+mogok = sh("logcat -d -b crash | grep -A25 com.musacmyk | tail -60").strip()
+cek("tidak ada aplikasi berhenti mendadak", "FATAL" not in mogok and "signal" not in mogok, mogok[:1500])
+print("\nCatatan aplikasi:\n" + sh(f"tail -c 6000 /data/data/{PAKET}/files/diagnostik.log"))
+adb("uninstall", PAKET)
+open(f"{HASIL}/laporan.txt", "w").write("\n".join(laporan) + "\n")
+print("\nHASIL:", "SEMUA LULUS" if not gagal else f"{len(gagal)} GAGAL: " + "; ".join(gagal))
+sys.exit(bool(gagal))

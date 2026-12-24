@@ -12,7 +12,7 @@ const POTONG = 1536 * 1024; //kelipatan 3, supaya potongan base64 bisa disambung
 const saluran = window.KuasinPesan || null;
 const menunggu = new Map();
 let nomor = 0;
-let lokasi = false;
+let lokasi = ''; //'ada', atau 'tanya' kalau Android menyembunyikannya sampai diizinkan
 const kemajuan = new Map(); //nomor perintah => fungsi
 
 if (saluran) {
@@ -103,10 +103,17 @@ export const jembatan = {
 	},
 	tempat: () => saluran ? t('Ada di galeri, album Kuasin. Foto asli tidak berubah.') : t('Ada di folder unduhan.'),
 	/** foto yang sedang dibuka menyimpan lokasi */
-	aturLokasi(ada) {
-		lokasi = !!ada;
+	aturLokasi(keadaan) {
+		lokasi = keadaan || '';
 	},
-	adaLokasi: () => lokasi,
+	adaLokasi: () => lokasi != '',
+	/** @returns {Promise<boolean>} lokasinya boleh dan bisa disertakan */
+	async mintaLokasi() {
+		if (lokasi == 'tanya' && await panggil('lokasi.minta').catch(() => false)) {
+			lokasi = 'ada';
+		}
+		return lokasi == 'ada';
+	},
 	async bagikan(blob, nama, alamat) {
 		if (saluran) {
 			await panggil('bagikan', { alamat, mime: blob.type });

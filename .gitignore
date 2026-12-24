@@ -4,5 +4,7 @@ node_modules/
 *.jks
 *.keystore
 local.properties
+__pycache__/
+hasil-uji/
 .gradle/
 build/
