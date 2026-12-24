@@ -1,0 +1,19 @@
+{
+	"presets": [
+		["@babel/preset-env", {
+			"targets": {
+				"chrome": "111",
+				"edge": "111",
+				"firefox": "115",
+				"opera": "97",
+				"safari": "16.4",
+				"ios": "16.4"
+			}
+		}]
+	],
+	"plugins": [
+		["@babel/plugin-transform-runtime", {
+			"regenerator": true
+		}]
+	]
+}

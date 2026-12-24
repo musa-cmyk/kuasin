@@ -1,0 +1,19 @@
+{
+  "disetujui": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "OFL-1.1", "Zlib", "(MIT AND Zlib)", "GPL-3.0", "GPL-3.0-or-later", "0BSD"],
+  "ganti_tulisan": { "GPL 3": "GPL-3.0" },
+  "teks_paket": { "onnxruntime-web": "onnxruntime", "onnxruntime-common": "onnxruntime", "gif.js.optimized": "gif.js.optimized", "guid-typescript": "guid-typescript", "alertifyjs": "alertifyjs" },
+  "bawaan": [
+    { "nama": "miniPaint 5.0.1", "lisensi": "MIT", "teks": "miniPaint", "url": "https://github.com/viliusle/miniPaint", "catatan": "Mesin penyunting Kuasin berasal dari proyek ini, commit fc921f0." },
+    { "nama": "ImageFilters.js", "lisensi": "MIT", "teks": "ImageFilters.js", "url": "https://github.com/arahaya/ImageFilters.js", "catatan": "Fungsi BoxBlur diganti dengan tulisan baru." },
+    { "nama": "StackBlur", "lisensi": "MIT", "teks": "StackBlur", "url": "http://incubator.quasimondo.com/processing/fast_blur_deluxe.php" },
+    { "nama": "glfx.js", "lisensi": "MIT", "teks": "glfx.js", "url": "https://github.com/evanw/glfx.js" },
+    { "nama": "Intersection.js", "lisensi": "MIT", "teks": "Intersection.js", "url": "https://github.com/rawify/Intersection.js" },
+    { "nama": "translate.js", "lisensi": "MIT", "teks": "translate.js", "url": "https://github.com/jorgejeferson/translate.js" },
+    { "nama": "CSSgram (nilai filter)", "lisensi": "MIT", "teks": "CSSgram", "url": "https://github.com/una/CSSgram" },
+    { "nama": "libavif (di dalam @jsquash/avif)", "lisensi": "BSD-2-Clause", "teks": "libavif", "url": "https://github.com/AOMediaCodec/libavif" },
+    { "nama": "libaom (di dalam @jsquash/avif)", "lisensi": "BSD-2-Clause", "teks": "libaom", "url": "https://aomedia.googlesource.com/aom" },
+    { "nama": "Model Real-ESRGAN general x4v3", "lisensi": "BSD-3-Clause", "teks": "Real-ESRGAN", "url": "https://github.com/xinntao/Real-ESRGAN" },
+    { "nama": "Model MI-GAN 512 Places2", "lisensi": "MIT", "teks": "MI-GAN", "url": "https://github.com/Picsart-AI-Research/MI-GAN" },
+    { "nama": "Model BiRefNet lite", "lisensi": "MIT", "teks": "BiRefNet", "url": "https://github.com/ZhengPeng7/BiRefNet", "catatan": "Dikonversi ke ONNX dan dipadatkan untuk Kuasin." }
+  ]
+}

@@ -1,0 +1,31 @@
+# OS generated files #
+.DS_Store
+.DS_Store?
+._*
+.Trashes
+ehthumbs.db
+Thumbs.db
+nbproject/
+.idea/
+.git/
+.vscode
+/.project
+*.log
+
+/node_modules/
+*.js.ignore
+
+
+
+/tests/smoke/.build/
+/tests/smoke/.results/
+/playwright-report/
+/tests/bench/.build/
+/tests/bench/.results/
+
+#dibuat saat build
+/dist/
+/fonts/
+/THIRD_PARTY_LICENSES.txt
+/images/licenses.json
+/model-unduhan/
