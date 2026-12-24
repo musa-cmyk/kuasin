@@ -3,7 +3,7 @@ import Photo_filter_class from '../abstract/photo_filter.js';
 class Effects_aden_class extends Photo_filter_class {
 
 	constructor() {
-		super('Aden', {
+		super('Dawn', {
 			blend: 'darken',
 			color: 'rgba(66, 10, 14, 0.2)',
 			below: true,

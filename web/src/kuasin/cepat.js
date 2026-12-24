@@ -6,6 +6,7 @@ import app from './../js/app.js';
 import config from './../js/config.js';
 import { apply_adjustment, compile_adjustment } from './../js/libs/adjustments.js';
 import { needs_download } from './../js/libs/ai/ai.js';
+import { jembatan } from './jembatan.js';
 import { el, chip, pilihan, pilihanWarna, penggeser, bukaLembar, pesan, cari, tombolIkon, lembarAktif, hilangkanLembar } from './ui.js';
 import { ikon } from './ikon.js';
 import { t } from './teks.js';
@@ -758,16 +759,24 @@ function bukaObjek() {
 	const balik = titikBalik();
 	const sisi = Math.min(config.WIDTH, config.HEIGHT);
 	const besar = Math.max(8, Math.round(sisi / 14));
+	const adaAi = jembatan.ada();
+	let cara = adaAi ? ambil('caraHapus', 'AI') : 'Classic';
 	bukaLembar({
 		judul: t('Hapus objek'), nama: 'objek', pakai: () => {}, batal: balik,
 		isi: [
 			penggeser({ label: t('Besar kuas'), min: Math.max(2, Math.round(sisi / 100)), max: Math.max(30, Math.round(sisi / 4)), nilai: besar, saat: (angka) => Foto.aturAlat('remove', { size: angka }) }),
+			adaAi ? el('div', { class: 'k-label' }, t('Cara menghapus')) : null,
+			adaAi ? pilihan([{ label: t('Rapi (AI)'), nilai: 'AI' }, { label: t('Biasa'), nilai: 'Classic' }], cara, (nilai) => {
+				cara = nilai;
+				ingat('caraHapus', nilai);
+				Foto.aturAlat('remove', { method: nilai });
+			}, 'k-rata') : null,
 			el('p', { class: 'k-catatan' }, t('Sapu benda yang ingin dihilangkan, lalu angkat jari. Paling rapi untuk benda kecil.')),
 		],
 		tutup: selesaiMenyapu,
 	});
 	sentuhKeMesin(true);
-	Foto.pilihLayer(foto).then(() => Foto.pakaiAlat('remove')).then(() => Foto.aturAlat('remove', { size: besar, method: 'Classic' }));
+	Foto.pilihLayer(foto).then(() => Foto.pakaiAlat('remove')).then(() => Foto.aturAlat('remove', { size: besar, method: cara }));
 }
 
 //ukuran

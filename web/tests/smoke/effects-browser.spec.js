@@ -23,7 +23,7 @@ test('effect browser lists menu effects, search and click open effect', async ({
 	expect(targets).toContain('effects/common/invert.invert');
 	expect(targets.length).toBeGreaterThan(30);
 	await expect(page.locator('#popups .item[data-target="effects/instagram/xpro2.xpro2"] .preview-item-title'))
-		.toHaveText('X-Pro II');
+		.toHaveText('Cross');
 	//thumbnails keep proportions of active layer
 	const [width, height] = await page.locator('#popups canvas[data-target="effects/edge.edge"]')
 		.evaluate((canvas) => [canvas.width, canvas.height]);

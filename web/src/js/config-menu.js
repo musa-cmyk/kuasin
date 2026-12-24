@@ -884,39 +884,39 @@ const menuDefinition = [
 				name: 'Photo Filters',
 				children: [
 					{
-						name: '1977',
+						name: 'Retro',
 						target: 'effects/instagram/1977.1977'
 					},
 					{
-						name: 'Aden',
+						name: 'Dawn',
 						target: 'effects/instagram/aden.aden'
 					},
 					{
-						name: 'Clarendon',
+						name: 'Brilliant',
 						target: 'effects/instagram/clarendon.clarendon'
 					},
 					{
-						name: 'Gingham',
+						name: 'Linen',
 						target: 'effects/instagram/gingham.gingham'
 					},
 					{
-						name: 'Inkwell',
+						name: 'Ink',
 						target: 'effects/instagram/inkwell.inkwell'
 					},
 					{
-						name: 'Lo-fi',
+						name: 'Dense',
 						target: 'effects/instagram/lofi.lofi'
 					},
 					{
-						name: 'Toaster',
+						name: 'Ember',
 						target: 'effects/instagram/toaster.toaster'
 					},
 					{
-						name: 'Valencia',
+						name: 'Amber',
 						target: 'effects/instagram/valencia.valencia'
 					},
 					{
-						name: 'X-Pro II',
+						name: 'Cross',
 						target: 'effects/instagram/xpro2.xpro2'
 					},
 					{

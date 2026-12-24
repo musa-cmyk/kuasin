@@ -3,7 +3,7 @@ import Photo_filter_class from '../abstract/photo_filter.js';
 class Effects_lofi_class extends Photo_filter_class {
 
 	constructor() {
-		super('Lo-fi', {
+		super('Dense', {
 			blend: 'multiply',
 			color: ({ width, height }) => ({
 				from: Math.min(width, height) * 0.7,

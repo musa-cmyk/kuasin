@@ -3,7 +3,7 @@ import Photo_filter_class from '../abstract/photo_filter.js';
 class Effects_clarendon_class extends Photo_filter_class {
 
 	constructor() {
-		super('Clarendon', {
+		super('Brilliant', {
 			blend: 'overlay',
 			color: 'rgba(127, 187, 227, 0.2)',
 			below: true,

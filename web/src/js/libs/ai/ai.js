@@ -38,7 +38,7 @@ export function get_model(name) {
 	if (name == 'background') {
 		name = 'background_' + get_background_quality();
 	}
-	var model = Object.assign({}, models[name], changes);
+	var model = Object.assign({ name: name }, models[name], changes);
 	if (changes && changes.url && !changes.weights) {
 		delete model.weights; //model pengganti utuh dalam satu berkas
 	}
@@ -76,6 +76,9 @@ export async function needs_download(name) {
 	var file = get_download(get_model(name));
 	if (file == null) {
 		return false;
+	}
+	if (config.ai_runner) {
+		return config.ai_runner.needs_download(file);
 	}
 	try {
 		return await window.caches.match(file.url) == null;
@@ -141,6 +144,12 @@ function close_worker() {
 function run_task(message, options) {
 	if (running) {
 		return Promise.reject(new Error('Please wait, previous task is still running.'));
+	}
+	if (config.ai_runner) {
+		running = true;
+		return config.ai_runner.run(message, options).finally(() => {
+			running = false;
+		});
 	}
 	running = true;
 	clearTimeout(close_timer);

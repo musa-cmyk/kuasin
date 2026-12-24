@@ -3,7 +3,7 @@ import Photo_filter_class from '../abstract/photo_filter.js';
 class Effects_xpro2_class extends Photo_filter_class {
 
 	constructor() {
-		super('X-Pro II', {
+		super('Cross', {
 			blend: 'color-burn',
 			color: ({ width, height }) => ({
 				from: Math.min(width, height) * 0.4,

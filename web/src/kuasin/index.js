@@ -15,6 +15,7 @@ import * as Foto from './foto.js';
 import { bukaSimpan } from './simpan.js';
 import * as Proyek from './proyek.js';
 import { jembatan } from './jembatan.js';
+import { ai_hp } from './ai-hp.js';
 
 const akar = document.documentElement;
 const tombol = {};
@@ -23,7 +24,7 @@ let lengkap = false;
 /** paling banyak piksel yang dikerjakan, menurut memori HP (GB) */
 export function batasPiksel() {
 	const memori = config.device_memory || navigator.deviceMemory || 4;
-	return (memori >= 8 ? 50 : memori >= 6 ? 36 : memori >= 4 ? 24 : 12) * 1e6;
+	return (memori >= 12 ? 50 : memori >= 8 ? 36 : memori >= 6 ? 24 : memori >= 4 ? 16 : 12) * 1e6;
 }
 
 const adaFoto = () => config.WIDTH != null && !cari('k-app').classList.contains('k-tanpafoto');
@@ -161,11 +162,8 @@ export async function kembali() {
 
 async function keluar() {
 	await Proyek.simpanSekarang();
-	if (jembatan.ada()) {
-		jembatan.keluar();
-		return;
-	}
 	tampilkanKosong();
+	jembatan.keluar();
 }
 
 //membuka
@@ -177,14 +175,14 @@ function kosongkanRiwayat() {
 	app.State.on_history_change();
 }
 
-async function siapkan(nama) {
+async function siapkan(nama, nomorProyek = null) {
 	lupakanCetak();
 	kosongkanRiwayat();
 	config.TRANSPARENCY = true;
 	cari('k-app').classList.remove('k-tanpafoto');
 	cari('k-kosong').hidden = true;
 	document.title = 'Kuasin';
-	Proyek.mulaiProyek(nama);
+	Proyek.mulaiProyek(nama, nomorProyek);
 	await aturMode(ambil('lengkap', false), false);
 	paskan();
 	const petunjuk = cari('k-petunjuk');
@@ -198,9 +196,11 @@ async function siapkan(nama) {
 /**
  * @param {Blob|string} sumber foto, PSD, atau proyek JSON
  * @param {string} nama nama berkas
+ * @param {object} [info] dari aplikasi: lokasi (foto menyimpan lokasi), dikecilkan (aplikasi sudah mengecilkannya)
  */
-export async function buka(sumber, nama = 'Foto') {
+export async function buka(sumber, nama = 'Foto', info = {}) {
 	hilangkanLembar();
+	await tinggalkan();
 	if (typeof sumber == 'string') {
 		const jawaban = await fetch(sumber);
 		if (!jawaban.ok) {
@@ -220,7 +220,7 @@ export async function buka(sumber, nama = 'Foto') {
 			await app.Embed.open(kanvas, { name: nama });
 			ingatAsli(kanvas);
 			await siapkan(nama);
-			if (dikecilkan) {
+			if (dikecilkan || info.dikecilkan) {
 				pesan(t('Foto dikecilkan jadi') + ' ' + kanvas.width + ' × ' + kanvas.height + ' ' + t('supaya HP tidak kehabisan memori. Foto asli tidak berubah.'), 7);
 			}
 			kanvas.width = kanvas.height = 1;
@@ -231,7 +231,15 @@ export async function buka(sumber, nama = 'Foto') {
 		pesan(t('Foto ini tidak bisa dibuka.'), 6);
 		throw galat;
 	}
+	jembatan.aturLokasi(info.lokasi);
 	Proyek.jadwalkan();
+}
+
+/** proyek sebelumnya ditulis dulu sebelum foto lain dibuka */
+async function tinggalkan() {
+	if (adaFoto()) {
+		await Proyek.simpanSekarang();
+	}
 }
 
 /** arah foto mengikuti catatan kamera, dan ukuran kerja mengikuti memori HP */
@@ -247,14 +255,16 @@ async function bacaFoto(blob) {
 }
 
 /** melanjutkan proyek yang disimpan otomatis */
-export async function lanjutkan() {
-	const simpanan = await Proyek.bacaProyek();
+export async function lanjutkan(nomor) {
+	await tinggalkan();
+	const simpanan = await Proyek.bacaProyek(typeof nomor == 'string' ? nomor : null);
 	if (simpanan == null) {
 		return false;
 	}
 	await app.FileOpen.load_document(simpanan.dokumen, 'open_json', 'Open JSON File', app.DocumentFile.create_file('proyek.json'));
 	simpanan.asli ? ingatAsli(simpanan.asli) : lupakanAsli();
-	await siapkan(simpanan.proyek.nama);
+	await siapkan(simpanan.proyek.nama, simpanan.proyek.id);
+	jembatan.aturLokasi(false);
 	if (simpanan.proyek.berubah) {
 		Proyek.fotoBerubah();
 	}
@@ -263,6 +273,7 @@ export async function lanjutkan() {
 
 /** kanvas putih kosong */
 export async function kosong(lebar = 1080, tinggi = 1350) {
+	await tinggalkan();
 	const kanvas = Object.assign(document.createElement('canvas'), { width: lebar, height: tinggi });
 	const ctx = kanvas.getContext('2d');
 	ctx.fillStyle = '#ffffff';
@@ -282,7 +293,7 @@ async function tampilkanKosong() {
 		el('img', { src: 'images/logo.svg', alt: '' }), el('p', {}, t('Buka foto untuk mulai menyunting. Semua dikerjakan di perangkat ini.')), pilih,
 		el('button', { class: 'k-utama', onclick: () => pilih.click() }, t('Buka foto')),
 	];
-	if (await Proyek.proyekTerakhir()) {
+	if ((await Proyek.daftarProyek()).length > 0) {
 		isi.push(el('button', { class: 'k-kedua', onclick: lanjutkan }, t('Lanjutkan yang terakhir')));
 	}
 	cari('k-kosong').replaceChildren(...isi);
@@ -313,6 +324,36 @@ export async function aturBahasa(bahasa) {
 	}
 }
 
+/** bagian mesin yang di HP dikerjakan aplikasi: AI dan papan klip */
+function pakaiAplikasi() {
+	config.ai_runner = ai_hp;
+	app.GUI.modules['edit/copy'].copy_to_clipboard = async function () {
+		try {
+			const kanvas = this.get_canvas();
+			await jembatan.salin(await new Promise((selesai) => kanvas.toBlob(selesai, 'image/png')));
+			pesan(t('Disalin. Bisa ditempel di aplikasi lain.'));
+			return true;
+		}
+		catch (galat) {
+			pesan(galat.message, 5);
+			return false;
+		}
+	};
+	app.FileOpen.paste_from_clipboard = async function () {
+		const gambar = await jembatan.tempel();
+		if (gambar == null) {
+			pesan(t('Tidak ada gambar di papan klip.'));
+		}
+		else {
+			await this.open_pasted_files([new File([gambar], 'Tempelan.png', { type: gambar.type })]);
+		}
+		return true;
+	};
+	const catat = (teks) => jembatan.kabari('galat', String(teks).slice(0, 600));
+	window.addEventListener('error', (acara) => catat(acara.message + ' ' + (acara.filename || '').split('/').pop() + ':' + acara.lineno));
+	window.addEventListener('unhandledrejection', (acara) => catat(acara.reason && (acara.reason.stack || acara.reason.message) || acara.reason));
+}
+
 function aturSkala() {
 	const k = Math.round(1 / (window.visualViewport?.scale || 1) * 100) / 100 || 1;
 	config.ui_scale = k;
@@ -330,6 +371,9 @@ export async function mulai() {
 	}
 	config.ai_quality = ambil('mutu', 'otomatis');
 	ambilAlihPesan();
+	if (jembatan.ada()) {
+		pakaiAplikasi();
+	}
 	pasangSentuhan({ urungkan, labelAsli: () => t('Foto asli') });
 
 	//riwayat berubah: tombol, layer, dan simpan otomatis
@@ -367,7 +411,7 @@ export async function mulai() {
 
 	await aturBahasa(akar.lang);
 	await tampilkanKosong();
-	window.Kuasin = { buka, lanjutkan, kosong, kembali, aturTema, aturBahasa, aturMode, simpan: bukaSimpan, simpanSekarang: Proyek.simpanSekarang, hapusProyek: Proyek.hapusProyek, adaPerubahan: Proyek.adaPerubahan };
+	window.Kuasin = { kabar: jembatan.kabari, buka, lanjutkan, kosong, kembali, aturTema, aturBahasa, aturMode, simpan: bukaSimpan, simpanSekarang: Proyek.simpanSekarang, hapusProyek: Proyek.hapusProyek, daftarProyek: Proyek.daftarProyek, adaPerubahan: Proyek.adaPerubahan };
 	//untuk uji otomatis: pengganti model AI, supaya uji tidak butuh unduhan
 	window.Kuasin.uji = {
 		gantiHapusLatar: (aksi) => {

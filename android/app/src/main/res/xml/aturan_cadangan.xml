@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Foto dan proyek tidak pernah meninggalkan HP lewat cadangan Google. Hanya pilihan aplikasi yang ikut. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="app_webview" />
+        <exclude domain="file" path="." />
+        <exclude domain="sharedpref" path="proyek.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="app_webview" />
+        <exclude domain="file" path="." />
+        <exclude domain="sharedpref" path="proyek.xml" />
+    </device-transfer>
+</data-extraction-rules>

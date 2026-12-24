@@ -10,9 +10,10 @@ import { kanvasHasil } from './foto.js';
 import { jembatan } from './jembatan.js';
 
 const JEDA = 1500;
-const PROYEK = 'terakhir';
+const PALING_BANYAK = 12; //proyek yang diingat, yang paling lama dibuang
 
 let nama = 'Foto';
+let proyekIni = null; //nomor proyek yang sedang dibuka
 let berubah = false; //sejak terakhir disimpan ke galeri
 let pewaktu = null;
 let berjalan = null;
@@ -53,7 +54,8 @@ function transaksi(cara, kerja) {
 export const namaProyek = () => nama;
 export const adaPerubahan = () => berubah;
 
-export function mulaiProyek(namaBaru) {
+export function mulaiProyek(namaBaru, nomor = null) {
+	proyekIni = nomor || 'p' + Date.now();
 	nama = namaBaru || 'Foto';
 	berubah = false;
 }
@@ -131,10 +133,11 @@ async function tulis() {
 		return isi;
 	});
 	const proyek = JSON.parse(JSON.stringify({
-		nama, berubah, waktu: Date.now(), user_fonts: config.user_fonts, layers,
+		id: proyekIni, nama, berubah, waktu: Date.now(), user_fonts: config.user_fonts, layers,
 		info: { width: config.WIDTH, height: config.HEIGHT, layer_active: config.layer.id, guides: config.guides },
 	}));
 	proyek.asli = kunciUntuk(ambilAsli());
+	proyek.dipakai = [...dipakai];
 
 	const berkas = [];
 	for (const [kunci, gambar] of baru) {
@@ -154,42 +157,63 @@ async function tulis() {
 			for (const [kunci, blob] of berkas) {
 				tempatGambar.put(blob, kunci);
 			}
-			tempatProyek.put(proyek, PROYEK);
-			//gambar lama yang tidak dipakai lagi
-			const semua = tempatGambar.getAllKeys();
-			semua.onsuccess = () => semua.result.filter((kunci) => !dipakai.has(kunci)).forEach((kunci) => tempatGambar.delete(kunci));
+			tempatProyek.put(proyek, proyek.id);
+			bersihkan(tempatProyek, tempatGambar);
 		});
 	}
 	catch (galat) {
 		baru.forEach(([, gambar]) => nomorGambar.delete(gambar));
 		throw galat;
 	}
-	hidup = dipakai;
-	jembatan.kabari('proyekTersimpan', { nama, waktu: proyek.waktu, contoh: kecil });
+	jembatan.kabari('proyekTersimpan', { id: proyek.id, nama: proyek.nama, waktu: proyek.waktu, layer: layers.length, contoh: await jadiAlamat(kecil) });
 }
 
-export async function proyekTerakhir() {
+const jadiAlamat = (blob) => new Promise((selesai) => {
+	const pembaca = new FileReader();
+	pembaca.onload = () => selesai(pembaca.result);
+	pembaca.readAsDataURL(blob);
+});
+
+/** membuang proyek terlama dan gambar yang tidak dipakai proyek mana pun, dalam transaksi yang sama */
+function bersihkan(tempatProyek, tempatGambar) {
+	const minta = tempatProyek.getAll();
+	minta.onsuccess = () => {
+		const urut = minta.result.sort((a, b) => b.waktu - a.waktu);
+		urut.slice(PALING_BANYAK).forEach((proyek) => tempatProyek.delete(proyek.id));
+		const dipakai = new Set(urut.slice(0, PALING_BANYAK).flatMap((proyek) => proyek.dipakai));
+		const semua = tempatGambar.getAllKeys();
+		semua.onsuccess = () => {
+			semua.result.filter((kunci) => !dipakai.has(kunci)).forEach((kunci) => tempatGambar.delete(kunci));
+			hidup = dipakai;
+		};
+	};
+}
+
+/** @returns {Promise<object[]>} terbaru lebih dulu */
+export async function daftarProyek() {
 	try {
-		return await transaksi('readonly', (tempat) => tempat.get(PROYEK)) || null;
+		return (await transaksi('readonly', (tempat) => tempat.getAll())).sort((a, b) => b.waktu - a.waktu);
 	}
 	catch {
-		return null;
+		return [];
 	}
 }
 
-export function hapusProyek() {
-	return transaksi('readwrite', (proyek, gambar) => {
-		hidup = new Set();
-		proyek.clear();
-		gambar.clear();
+/** @param {string} nomor */
+export function hapusProyek(nomor) {
+	return transaksi('readwrite', (tempatProyek, tempatGambar) => {
+		tempatProyek.delete(nomor);
+		bersihkan(tempatProyek, tempatGambar);
 	}).catch(() => {});
 }
 
 /**
+ * @param {string} [nomor] yang terbaru kalau tidak diisi
  * @returns {Promise<{proyek: object, dokumen: object, asli: HTMLCanvasElement|null}|null>} dokumen untuk FileOpen.load_document()
  */
-export async function bacaProyek() {
-	const proyek = await proyekTerakhir();
+export async function bacaProyek(nomor) {
+	const daftar = await daftarProyek();
+	const proyek = nomor ? daftar.find((satu) => satu.id == nomor) : daftar[0];
 	if (proyek == null) {
 		return null;
 	}

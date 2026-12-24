@@ -1,0 +1,138 @@
+name: Aplikasi Android
+
+on:
+  push:
+    branches: [ main, "feat/**", "uji/**" ]
+    paths: [ "android/**", "web/**", ".github/workflows/android.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-latest
+    outputs:
+      bertanda: ${{ steps.kunci.outputs.ada }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v5
+
+      - run: python3 android/uji/kalimat.py
+
+      - name: Halaman sunting
+        working-directory: web
+        run: npm ci && npm run build
+
+      # Kunci tetap hanya dipakai di cabang utama. Tanpa kunci, APK rilis tidak ditandatangani dan tidak diterbitkan.
+      - name: Kunci tanda tangan
+        id: kunci
+        if: github.ref == 'refs/heads/main'
+        env:
+          KS: ${{ secrets.KUASIN_KEYSTORE_B64 }}
+          SANDI: ${{ secrets.KUASIN_KEY_PASS }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$SANDI" ]; then
+            printf '%s' "$KS" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/kuasin.p12"
+            echo "KUASIN_KEYSTORE=$RUNNER_TEMP/kuasin.p12" >> "$GITHUB_ENV"
+            echo "ada=ya" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::KUASIN_KEYSTORE_B64 atau KUASIN_KEY_PASS belum diisi, jadi APK belum diterbitkan."
+          fi
+
+      - name: Bangun
+        working-directory: android
+        env:
+          KUASIN_KEY_PASS: ${{ secrets.KUASIN_KEY_PASS }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease :app:assembleDebug --stacktrace -PbuildNumber=${{ github.run_number }}
+          ls -la app/build/outputs/apk/*/
+
+      - name: Pastikan memakai kunci tetap
+        if: steps.kunci.outputs.ada == 'ya'
+        run: |
+          alat=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          for apk in android/app/build/outputs/apk/release/*-release.apk; do
+            "$alat/apksigner" verify --print-certs "$apk" | tee sidik.txt
+            ! grep -qi 'CN=Android Debug' sidik.txt
+          done
+
+      - name: Kumpulkan APK rilis
+        if: steps.kunci.outputs.ada == 'ya'
+        run: |
+          mkdir out
+          asal=android/app/build/outputs/apk/release
+          cp $asal/app-arm64-v8a-release.apk   out/Kuasin-HP-arm64-${{ github.run_number }}.apk
+          cp $asal/app-armeabi-v7a-release.apk out/Kuasin-HP-armv7-${{ github.run_number }}.apk
+          cp $asal/app-universal-release.apk   out/Kuasin-HP-universal-${{ github.run_number }}.apk
+      - uses: actions/upload-artifact@v4
+        if: steps.kunci.outputs.ada == 'ya'
+        with: { name: rilis, path: out/* }
+      - uses: actions/upload-artifact@v4
+        with: { name: uji, path: android/app/build/outputs/apk/debug/app-x86_64-debug.apk }
+
+  emulator:
+    name: Uji di Android ${{ matrix.nama }}
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nama: "14", api: 34 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: uji, path: apk }
+      - run: pip install -q websocket-client pillow pillow-heif piexif
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 6144M
+          cores: 4
+          disk-size: 6000M
+          disable-animations: true
+          script: python3 android/uji/alur.py apk/app-x86_64-debug.apk hasil-uji
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "hasil-uji-${{ matrix.api }}", path: hasil-uji/* }
+
+  rilis:
+    name: Terbitkan di Releases
+    needs: [ apk, emulator ]
+    if: github.ref == 'refs/heads/main' && needs.apk.outputs.bertanda == 'ya'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: rilis, path: out }
+      # Nama tetap, supaya link dari "Bagikan aplikasi" selalu menuju APK terbaru
+      - run: cp out/Kuasin-HP-arm64-*.apk out/Kuasin.apk && ls -la out
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Kuasin v1.0.${{ github.run_number }}
+          body: |
+            ${{ github.event.head_commit.message }}
+
+            **Cara memasang:** unduh `Kuasin.apk` di HP, buka berkasnya, lalu izinkan "Instal dari sumber ini". Butuh Android 8 ke atas.
+            Kalau gagal dipasang, coba `Kuasin-HP-universal`. Untuk HP lama 32-bit ada `Kuasin-HP-armv7`.
+
+            Commit ${{ github.sha }}
+          make_latest: true
+          files: out/*

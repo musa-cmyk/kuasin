@@ -5,7 +5,9 @@
       "id": "2026-12-24-selamat-datang",
       "type": "info",
       "title": "Selamat datang di Kuasin",
+      "title_en": "Welcome to Kuasin",
       "body": "Terima kasih sudah memakai Kuasin. Info dan versi baru akan muncul di lonceng ini, jadi Anda tidak perlu membuka GitHub. Ada saran atau kendala? Tulis di halaman Issues.",
+      "body_en": "Thank you for using Kuasin. News and new versions show up under this bell, so you never need to open GitHub. Ideas or problems? Write them on the Issues page.",
       "url": "https://github.com/musa-cmyk/kuasin/issues",
       "date": "2026-12-24",
       "minVersion": "",
@@ -17,6 +19,7 @@
     "saweria": "https://saweria.co/pixeldev",
     "trakteer": "",
     "github": "",
-    "message": "Kuasin gratis, tanpa iklan, dan open source. Kalau aplikasi ini membantu, dukung pengembangannya supaya bisa terus diperbaiki dan diperbarui 🙏"
+    "message": "Kuasin gratis, tanpa iklan, dan open source. Kalau aplikasi ini membantu, dukung pengembangannya supaya bisa terus diperbaiki dan diperbarui 🙏",
+    "message_en": "Kuasin is free, ad-free, and open source. If it helps you, support its development so it can keep getting better 🙏"
   }
 }

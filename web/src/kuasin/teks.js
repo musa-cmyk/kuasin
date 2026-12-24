@@ -176,6 +176,11 @@ export const EN = {
 	"Penyesuaian warna": "Color adjustment",
 	"Kosong": "Empty",
 	"baru": "new",
+	"Disalin. Bisa ditempel di aplikasi lain.": "Copied. You can paste it in other apps.",
+	"Tidak ada gambar di papan klip.": "There is no image on the clipboard.",
+	"Rapi (AI)": "Clean (AI)",
+	"Biasa": "Basic",
+	"Cara menghapus": "Method",
 	"diubah": "changed"
 };
 

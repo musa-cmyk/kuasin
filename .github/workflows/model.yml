@@ -1,0 +1,32 @@
+name: Model AI
+
+# Menaruh model hapus objek di rilis "model-1". Isinya dicocokkan dengan sidik jari yang tertulis di kode aplikasi.
+# Model hapus latar dibuat dengan model/konversi.py dan diunggah ke rilis yang sama.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths: [ ".github/workflows/model.yml" ]
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  SIDIK: 593eba0b7e04730f1b61c0a3cbca68d97d8d6a7ff5c6a44a7b9d7fcd880fc5ae
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ambil MI-GAN (MIT) dan cocokkan isinya
+        run: |
+          curl -fsSL --retry 5 -o hapus-objek.onnx \
+            https://huggingface.co/viliusl/minipaint-models/resolve/0c54b516aa95c0382c7302ccd11f94d0eb14b553/migan.onnx
+          echo "$SIDIK  hapus-objek.onnx" | sha256sum -c
+      - name: Terbitkan
+        run: |
+          gh release view model-1 >/dev/null 2>&1 || gh release create model-1 --prerelease --latest=false \
+            --title "Model AI untuk Kuasin" --notes-file model/RILIS.md
+          gh release upload model-1 hapus-objek.onnx --clobber

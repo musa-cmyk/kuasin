@@ -42,6 +42,7 @@ config.background_tasks = 0; // effects running in workers (libs/filters/filters
 // AI models hosted in other place, e.g. {background: {url: 'models/isnet.onnx', host: null}}, see libs/ai/models.js
 config.ai_models = {};
 config.ai_quality = 'otomatis'; // mutu hapus latar: otomatis, teliti, cepat
+config.ai_runner = null; // aplikasi Android menjalankan model sendiri, lihat src/kuasin/ai-hp.js
 config.device_memory = null; // GB, diisi aplikasi Android
 
 //requires styles in reset.css

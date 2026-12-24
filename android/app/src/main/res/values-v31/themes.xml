@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Kuasin.Awal">
+        <item name="android:windowBackground">@color/ikon</item>
+        <item name="android:windowSplashScreenBackground">@color/ikon</item>
+    </style>
+</resources>

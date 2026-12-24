@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Kuasin" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg_light</item>
+    </style>
+    <!-- Hijau sejak awal, supaya menyatu dengan animasi pembuka. -->
+    <style name="Theme.Kuasin.Awal">
+        <item name="android:windowBackground">@color/ikon</item>
+    </style>
+</resources>
