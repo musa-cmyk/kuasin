@@ -128,8 +128,8 @@ val lisensiAndroid by tasks.registering {
     outputs.file(hasil)
     outputs.upToDateWhen { false }
     doLast {
-        fun pom(id: ModuleComponentIdentifier): Element? {
-            val jawaban = project.dependencies.createArtifactResolutionQuery().forComponents(id)
+        fun pom(grup: String, modul: String, versi: String): Element? {
+            val jawaban = project.dependencies.createArtifactResolutionQuery().forModule(grup, modul, versi)
                 .withArtifacts(MavenModule::class, MavenPomArtifact::class).execute()
             val berkas = jawaban.resolvedComponents.flatMap { it.getArtifacts(MavenPomArtifact::class) }
                 .filterIsInstance<org.gradle.api.artifacts.result.ResolvedArtifactResult>().firstOrNull()?.file ?: return null
@@ -139,14 +139,19 @@ val lisensiAndroid by tasks.registering {
             val semua = childNodes
             return (0 until semua.length).map { semua.item(it) }.filterIsInstance<Element>().firstOrNull { it.tagName == nama }
         }
+        // Pustaka yang tidak menulis lisensinya sendiri mewarisinya dari POM induk (aturan Maven).
+        fun namaLisensi(isi: Element?): String? {
+            isi?.anak("licenses")?.getElementsByTagName("name")?.item(0)?.let { return it.textContent.trim() }
+            val induk = isi?.anak("parent") ?: return null
+            return namaLisensi(pom(induk.anak("groupId")!!.textContent, induk.anak("artifactId")!!.textContent, induk.anak("version")!!.textContent))
+        }
         val masalah = mutableListOf<String>()
         val baris = configurations.getByName("releaseRuntimeClasspath").incoming.resolutionResult.allComponents
             .mapNotNull { it.id as? ModuleComponentIdentifier }
             .filter { it.module.endsWith("-bom").not() && it.module != "compose-bom" }
             .sortedBy { it.group + it.module }
             .map { id ->
-                val isi = pom(id)
-                val nama = isi?.anak("licenses")?.getElementsByTagName("name")?.item(0)?.textContent?.trim()
+                val nama = namaLisensi(pom(id.group, id.module, id.version))
                 val baku = nama?.let(::lisensiBaku)
                 if (baku == null) masalah += "${id.group}:${id.module}:${id.version} (${nama ?: "tidak tertulis"})"
                 "${id.group}:${id.module} ${id.version} · ${baku ?: "?"}"
