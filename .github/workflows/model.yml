@@ -5,6 +5,8 @@ name: Model AI
 on:
   workflow_call:
   workflow_dispatch:
+  push:
+    branches: [ uji/model ]
 
 permissions:
   contents: read
@@ -31,7 +33,7 @@ jobs:
           curl -fsSL --retry 5 -o bobot.pth https://github.com/ZhengPeng7/BiRefNet/releases/download/v1/BiRefNet-general-bb_swin_v1_tiny-epoch_232.pth
           pip install -q torch==2.16.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
           pip install -q onnx==1.24.0 einops==0.8.2 timm==1.0.32 kornia==0.9.2 opencv-python-headless
-          python model/konversi.py asal bobot.pth hasil
+          lscpu | grep -E 'Model name|avx' | cut -c1-900; pip list | grep -iE 'numpy|protobuf|torch|onnx'; RINCI=1 python model/konversi.py asal bobot.pth hasil
       - name: Ambil MI-GAN (MIT)
         if: steps.simpanan.outputs.cache-hit != 'true'
         run: |
