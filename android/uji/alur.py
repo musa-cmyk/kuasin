@@ -133,7 +133,7 @@ def simpan(jenis=None, lokasi=False):
     tekan(".k-simpan"); js_tunggu("!!document.querySelector('#k-lembar .k-utama')")
     if jenis: tekan("#k-lembar .k-chip", jenis)
     if lokasi:
-        print("  pilihan lokasi:", js("(()=>{const e=document.querySelector('#k-lembar input[type=checkbox]');e?.click();return e?e.checked:'tidak ada'})()"), flush=True); time.sleep(1)
+        js("(()=>{const e=document.querySelector('#k-lembar input[type=checkbox]');e?.click();return e?e.checked:'tidak ada'})()"); time.sleep(1)
     tekan("#k-lembar .k-utama")
     ok = js_tunggu("document.querySelector('.k-tanya')?.textContent.includes('Foto tersimpan')", 120)
     baru = [b for b in isi_galeri() if b not in lama]
@@ -154,9 +154,10 @@ def empat_warna(w, h):
         d.rectangle([i % 2 * w // 2, i // 2 * h // 2, (i % 2 + 1) * w // 2, (i // 2 + 1) * h // 2], fill=c)
     return g
 tegak = empat_warna(1200, 1600)
-exif = piexif.dump({"0th": {piexif.ImageIFD.Orientation: 6, piexif.ImageIFD.Make: b"Uji"}, "Exif": {piexif.ExifIFD.DateTimeOriginal: time.strftime("%Y:%m:%d %H:%M:%S", time.gmtime(time.time() + 86400))}, "GPS": {
-    piexif.GPSIFD.GPSLatitudeRef: b"S", piexif.GPSIFD.GPSLatitude: ((7, 1), (24, 1), (0, 1)),
-    piexif.GPSIFD.GPSLongitudeRef: b"E", piexif.GPSIFD.GPSLongitude: ((110, 1), (42, 1), (0, 1))}})
+exif = Image.Exif()  # ditulis Pillow: piexif membuat EXIF tanpa penutup IFD, yang tidak terbaca Android
+exif[0x0112], exif[0x010F] = 6, "Uji"
+exif.get_ifd(0x8769)[0x9003] = time.strftime("%Y:%m:%d %H:%M:%S", time.gmtime(time.time() + 86400))
+exif.get_ifd(0x8825).update({1: "S", 2: (7.0, 24.0, 0.0), 3: "E", 4: (110.0, 42.0, 0.0)})
 tegak.transpose(Image.Transpose.ROTATE_90).save(f"{FOTO}/tegak.jpg", quality=95, exif=exif)  # disimpan rebah, seperti kamera HP
 t = Image.new("RGBA", (900, 900), (0, 0, 0, 0)); ImageDraw.Draw(t).ellipse([250, 250, 650, 650], fill=(32, 144, 64, 255)); t.save(f"{FOTO}/transparan.png")
 acak = random.Random(7); kecil = Image.new("RGB", (816, 612)); kecil.putdata([(acak.randrange(256), i // 816 % 256, i % 816 % 256) for i in range(816 * 612)])
@@ -241,7 +242,7 @@ def bagikan_ke_kuasin():
     kamera = f"/data/data/{PAKET}/cache/kamera"; pemilik = sh(f"stat -c %u /data/data/{PAKET}").strip()
     sh(f"mkdir -p {kamera}; cp /sdcard/DCIM/Camera/tegak.jpg {kamera}/lokasi.jpg; chown -R {pemilik}:{pemilik} {kamera}; restorecon -R {kamera}")
     jalur = re.search(r'name="([^"]+)" path="kamera', open("android/app/src/main/res/xml/file_paths.xml").read())[1]
-    sh(f"am start -W -n {PAKET}/.MainActivity -a android.intent.action.VIEW -d content://{PAKET}.files/{jalur}/lokasi.jpg -t image/jpeg"); time.sleep(4); print("  berkas kamera:", sh(f"ls -la {kamera}").strip().replace("\n", " | "), "\n ", sh("logcat -d -s KuasinUji | tail -3").strip()); adb("pull", f"{kamera}/lokasi.jpg", "/tmp/lokasi-hp.jpg"); print("  di HP:", piexif.load("/tmp/lokasi-hp.jpg").get("GPS"), len(open("/tmp/lokasi-hp.jpg", "rb").read()), "asal:", os.path.getsize(f"{FOTO}/tegak.jpg"), piexif.load(f"{FOTO}/tegak.jpg").get("GPS"))
+    sh(f"am start -W -n {PAKET}/.MainActivity -a android.intent.action.VIEW -d content://{PAKET}.files/{jalur}/lokasi.jpg -t image/jpeg"); time.sleep(4)
     f2 = simpan("JPG", lokasi=True); gps = piexif.load(f2).get("GPS") if f2 else None
     cek("lokasi ikut kalau diminta", bool(gps) and gps.get(piexif.GPSIFD.GPSLatitude, ((0, 1),))[0][0] == 7, gps)
     f3 = simpan("JPG"); cek("lokasi tidak ikut kalau tidak diminta", bool(f3) and "exif" not in Image.open(f3).info)

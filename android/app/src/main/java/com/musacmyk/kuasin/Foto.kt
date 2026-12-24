@@ -52,10 +52,6 @@ object SiapkanFoto {
         BitmapFactory.decodeFile(salinan.path, ukuran)
         val exif = runCatching { ExifInterface(salinan) }.getOrNull()
         val lokasi = exif?.lokasi()
-        if (BuildConfig.DEBUG) {
-            android.util.Log.i("KuasinUji", "foto $nama ${salinan.length()} exif=${exif != null} lintang=${exif?.getAttribute(ExifInterface.TAG_GPS_LATITUDE)} " +
-                "${exif?.getAttribute(ExifInterface.TAG_GPS_LATITUDE_REF)} bujur=${exif?.getAttribute(ExifInterface.TAG_GPS_LONGITUDE)} hasil=${lokasi?.toList()}")
-        }
         val piksel = ukuran.outWidth.toLong() * ukuran.outHeight
         val batas = batasPiksel(memoriGb(context))
         if (ukuran.outMimeType in DIKENAL_WEB && piksel in 1..batas.toLong()) {
