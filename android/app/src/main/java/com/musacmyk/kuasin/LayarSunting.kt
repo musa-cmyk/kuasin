@@ -63,7 +63,6 @@ class LayarSunting(private val induk: MainActivity, private val wadah: FrameLayo
     private var siap = false
     private val menunggu = ArrayDeque<() -> Unit>()
     private var fotoIni: FotoMasuk? = null
-    private var lokasiIzin: DoubleArray? = null
 
     private val pemuat = WebViewAssetLoader.Builder()
         .addPathHandler("/aset/") { jalur -> dariApk(jalur) }
@@ -143,8 +142,7 @@ class LayarSunting(private val induk: MainActivity, private val wadah: FrameLayo
         masuk.clear()
         masuk[n] = foto
         fotoIni = foto
-        lokasiIzin = null
-        val info = JSONObject().put("lokasi", if (foto.lokasi != null) "ada" else if (foto.lokasiTersembunyi != null) "tanya" else "").put("dikecilkan", foto.dikecilkan)
+        val info = JSONObject().put("lokasi", foto.lokasi != null).put("dikecilkan", foto.dikecilkan)
         bukaDengan("Kuasin.buka('/masuk/$n',${JSONObject.quote(foto.nama)},$info)")
     }
 
@@ -206,15 +204,6 @@ class LayarSunting(private val induk: MainActivity, private val wadah: FrameLayo
                 val data = Base64.decode(teks.substring(batas + 1), Base64.DEFAULT)
                 FileOutputStream(berkasKiriman(isi.getInt("berkas")), true).use { it.write(data) }
                 true
-            }
-            "lokasi.minta" -> {
-                val alamat = fotoIni?.lokasiTersembunyi
-                if (alamat == null) selesai(false) else induk.mintaLokasi { boleh ->
-                    berkas {
-                        if (boleh) lokasiIzin = SiapkanFoto.lokasiAsli(induk, alamat)
-                        lokasiIzin != null
-                    }
-                }
             }
             "simpan" -> {
                 val lanjut = { berkas { simpan(isi) } }
@@ -301,7 +290,7 @@ class LayarSunting(private val induk: MainActivity, private val wadah: FrameLayo
             val nama = isi.getString("nama").replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), " ").trim().ifBlank { "Kuasin" }
             val mime = isi.optString("mime")
             val alamat = if (isi.optBoolean("dokumen")) Simpan.dokumen(induk, f, nama, mime)
-            else Simpan.gambar(induk, f, nama, mime, if (isi.optBoolean("lokasi")) fotoIni?.lokasi ?: lokasiIzin else null)
+            else Simpan.gambar(induk, f, nama, mime, if (isi.optBoolean("lokasi")) fotoIni?.lokasi else null)
             if (!isi.optBoolean("dokumen")) com.musacmyk.kuasin.standar.Standar.recordSuccess()
             return alamat.toString()
         } finally {

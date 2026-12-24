@@ -7,7 +7,6 @@ import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
-import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
@@ -18,11 +17,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** Foto yang siap dibuka layar sunting: salinan di cache, jadi foto asli tidak pernah tersentuh. */
-class FotoMasuk(
-    val berkas: File, val nama: String, val mime: String, val lokasi: DoubleArray?, val dikecilkan: Boolean,
-    /** alamat asal, kalau lokasinya mungkin disembunyikan Android sampai pengguna mengizinkan */
-    val lokasiTersembunyi: Uri? = null,
-)
+/** @param lokasi hanya terisi kalau Android memberikannya; foto dari pemilih galeri biasanya datang tanpa lokasi */
+class FotoMasuk(val berkas: File, val nama: String, val mime: String, val lokasi: DoubleArray?, val dikecilkan: Boolean)
 
 /**
  * Menyalin foto dari galeri, kamera, atau aplikasi lain. HEIC dan format lain yang tidak dikenal WebView diubah dulu, dan
@@ -56,11 +52,10 @@ object SiapkanFoto {
         BitmapFactory.decodeFile(salinan.path, ukuran)
         val exif = runCatching { ExifInterface(salinan) }.getOrNull()
         val lokasi = exif?.lokasi()
-        val tersembunyi = uri.takeIf { Build.VERSION.SDK_INT >= 29 && uri.authority == "media" && lokasi == null && exif?.dariKamera() == true }
         val piksel = ukuran.outWidth.toLong() * ukuran.outHeight
         val batas = batasPiksel(memoriGb(context))
         if (ukuran.outMimeType in DIKENAL_WEB && piksel in 1..batas.toLong()) {
-            return FotoMasuk(salinan, nama, ukuran.outMimeType, lokasi, false, tersembunyi)
+            return FotoMasuk(salinan, nama, ukuran.outMimeType, lokasi, false)
         }
 
         val (gambar, kecil) = baca(salinan, ukuran, exif, batas)
@@ -71,22 +66,11 @@ object SiapkanFoto {
         }
         gambar.recycle()
         salinan.delete()
-        return FotoMasuk(hasil, nama, if (adaTransparan) "image/png" else "image/jpeg", lokasi, kecil, tersembunyi)
+        return FotoMasuk(hasil, nama, if (adaTransparan) "image/png" else "image/jpeg", lokasi, kecil)
     }
-
-    /** Android membuang lokasi tanpa memberi tahu, jadi hanya foto dari kamera yang mungkin punya lokasi */
-    private fun ExifInterface.dariKamera() = hasAttribute(ExifInterface.TAG_MAKE) || hasAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
 
     /** Lokasi yang disamarkan menjadi nol dianggap tidak ada */
     private fun ExifInterface.lokasi(): DoubleArray? = latLong?.takeIf { (a, b) -> !a.isNaN() && !b.isNaN() && (a != 0.0 || b != 0.0) }
-
-    /** Lokasi asli setelah pengguna memberi izin ACCESS_MEDIA_LOCATION, null kalau tetap tidak boleh dibaca. */
-    fun lokasiAsli(context: Context, uri: Uri): DoubleArray? {
-        if (Build.VERSION.SDK_INT < 29) return null
-        return runCatching {
-            context.contentResolver.openInputStream(MediaStore.setRequireOriginal(uri))?.use { ExifInterface(it).lokasi() }
-        }.getOrNull()
-    }
 
     private fun baca(berkas: File, ukuran: BitmapFactory.Options, exif: ExifInterface?, batas: Int): Pair<Bitmap, Boolean> {
         if (Build.VERSION.SDK_INT >= 28) {

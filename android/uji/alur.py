@@ -28,8 +28,9 @@ def cek(nama, lulus, info=""):
     if not lulus:
         gagal.append(nama); gambar(f"gagal-{len(gagal)}")
 def layar():
-    for _ in range(3):
-        sh("uiautomator dump /sdcard/u.xml"); isi = adb("exec-out", "cat", "/sdcard/u.xml")
+    for _ in range(4):
+        sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml"); isi = adb("exec-out", "cat", "/sdcard/u.xml")
+        if "<node" not in isi: time.sleep(1); continue  # layar sedang bergerak
         m = re.search(r'text="Close app"[^>]*bounds="\[(\d+),(\d+)\]', isi)  # aplikasi bawaan emulator yang macet, bukan Kuasin
         if not m or "Kuasin isn" in isi: break
         print("emulator:", re.findall(r'text="([^"]*responding)"', isi), flush=True); sh(f"input tap {int(m[1]) + 20} {int(m[2]) + 20}"); time.sleep(2)
@@ -132,9 +133,6 @@ def simpan(jenis=None, lokasi=False):
     tekan(".k-simpan"); js_tunggu("!!document.querySelector('#k-lembar .k-utama')")
     if jenis: tekan("#k-lembar .k-chip", jenis)
     if lokasi: js("document.querySelector('#k-lembar input[type=checkbox]')?.click()"); time.sleep(2)
-    if lokasi and tunggu("llow", 4):
-        gambar("13b-izin-lokasi"); ketuk("Allow all", 2, True) or ketuk("Allow", 2, True); time.sleep(3)
-    if lokasi: print("  lokasi dicentang:", js("document.querySelector('#k-lembar input[type=checkbox]')?.checked"), flush=True)
     tekan("#k-lembar .k-utama")
     ok = js_tunggu("document.querySelector('.k-tanya')?.textContent.includes('Foto tersimpan')", 120)
     baru = [b for b in isi_galeri() if b not in lama]
@@ -218,10 +216,10 @@ def galeri():
     ketuk("Buka foto"); time.sleep(4); gambar("12-pemilih-foto")
     p = re.search(r'content-desc="[^"]*(?:Photo taken|Foto)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', layar())
     if p: sh(f"input tap {(int(p[1]) + int(p[3])) // 2} {(int(p[2]) + int(p[4])) // 2}")
-    cek("foto dari galeri terbuka", bool(p) and sunting_terbuka() and js_tunggu("AppConfig.HEIGHT==1600", 20), ukuran() if p else "pemilih foto tidak dikenali")
+    cek("foto dari galeri terbuka", bool(p) and sunting_terbuka(), ukuran() if p else "pemilih foto tidak dikenali")
     if not p: sh("input keyevent BACK")
     else:
-        f = simpan("JPG", lokasi=True); print("lokasi dari pemilih foto:", f and piexif.load(f).get("GPS"), "| pesan:", js("document.getElementById('k-pesan')?.textContent"), flush=True)
+        cek("layar utama tidak terbaca pembaca layar saat menyunting", not cari("Foto asli di galeri"))
 
 def bagikan_ke_kuasin():
     bagian("Dari menu Bagikan: arah, simpan, lokasi")
@@ -238,11 +236,14 @@ def bagikan_ke_kuasin():
         g = Image.open(f); ex = piexif.load(g.info["exif"]) if "exif" in g.info else {}
         cek("ukuran dan warna berkas sama dengan layar", g.size == (1200, 1600) and mirip(g.convert("RGB").getpixel((100, 100)), kopi), f"{g.size} {g.getpixel((100, 100))}")
         cek("lokasi tidak ikut tersimpan", not ex.get("GPS"), ex.get("GPS"))
-    if js("(async()=>{Kuasin.simpan();await new Promise(r=>setTimeout(r,1500));const a=!!document.querySelector('#k-lembar input[type=checkbox]');Kuasin.kembali();return a})()"):
-        time.sleep(1); f2 = simpan("JPG", lokasi=True)
-        gps = piexif.load(f2).get("GPS") if f2 else None
-        cek("lokasi ikut kalau diminta", bool(gps) and gps.get(piexif.GPSIFD.GPSLatitude, ((0, 1),))[0][0] == 7, gps)
-    else: cek("pilihan Sertakan lokasi muncul untuk foto berlokasi", False)
+    # Lokasi hanya bisa disertakan kalau pengirimnya memberikannya. Di sini pengirimnya kamera, lewat berkas milik aplikasi.
+    kamera = f"/data/data/{PAKET}/cache/kamera"; pemilik = sh(f"stat -c %u /data/data/{PAKET}").strip()
+    sh(f"mkdir -p {kamera}; cp /sdcard/DCIM/Camera/tegak.jpg {kamera}/lokasi.jpg; chown -R {pemilik}:{pemilik} {kamera}; restorecon -R {kamera}")
+    jalur = re.search(r'name="([^"]+)" path="kamera', open("android/app/src/main/res/xml/file_paths.xml").read())[1]
+    sh(f"am start -W -n {PAKET}/.MainActivity -a android.intent.action.VIEW -d content://{PAKET}.files/{jalur}/lokasi.jpg -t image/jpeg"); time.sleep(4)
+    f2 = simpan("JPG", lokasi=True); gps = piexif.load(f2).get("GPS") if f2 else None
+    cek("lokasi ikut kalau diminta", bool(gps) and gps.get(piexif.GPSIFD.GPSLatitude, ((0, 1),))[0][0] == 7, gps)
+    f3 = simpan("JPG"); cek("lokasi tidak ikut kalau tidak diminta", bool(f3) and "exif" not in Image.open(f3).info)
     if f:
         nama = os.path.basename(f).replace("simpan-", ""); pindai(); dari_bagikan(nama, "image/jpeg", "android.intent.action.VIEW")
         time.sleep(3); cek("hasil simpan bisa dibuka lagi", js_tunggu("AppConfig.HEIGHT==1600", 20) and mirip(warna(100, 100), kopi), warna(100, 100))

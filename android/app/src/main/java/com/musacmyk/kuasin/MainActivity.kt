@@ -258,16 +258,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Hanya diminta kalau pengguna sendiri memilih menyertakan lokasi foto. */
-    fun mintaLokasi(hasil: (Boolean) -> Unit) {
-        val izin = Manifest.permission.ACCESS_MEDIA_LOCATION
-        if (Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(this, izin) == PackageManager.PERMISSION_GRANTED) hasil(true)
-        else {
-            setelahIzin = { hasil(true) } to { hasil(false) }
-            mintaIzin.launch(izin)
-        }
-    }
-
     fun perbaruiWebView() {
         val paket = "com.google.android.webview"
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$paket"))) }

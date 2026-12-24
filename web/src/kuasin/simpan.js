@@ -177,12 +177,8 @@ export async function bukaSimpan() {
 				hitung();
 			}),
 			el('div', { class: 'k-ringkas' }, el('span', {}, t('Ukuran'), ' ', ukuran), el('span', {}, t('Berkas'), ' ', berkas)),
-			jembatan.adaLokasi() ? el('label', { class: 'k-pilihan' }, el('input', { type: 'checkbox', async onchange(acara) {
-				isi.lokasi = acara.target.checked && await jembatan.mintaLokasi();
-				if (acara.target.checked && !isi.lokasi) {
-					acara.target.checked = false;
-					pesan(t('Foto ini tidak punya lokasi, atau Android tidak memberikannya.'), 5);
-				}
+			jembatan.adaLokasi() ? el('label', { class: 'k-pilihan' }, el('input', { type: 'checkbox', onchange: (acara) => {
+				isi.lokasi = acara.target.checked;
 			} }), el('span', {}, el('b', {}, t('Sertakan lokasi foto')), t('Biasanya dibuang, supaya tempat foto diambil tidak ikut terbagikan.'))) : null,
 			tombol, ket,
 		],
