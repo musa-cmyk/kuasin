@@ -388,7 +388,7 @@ def potret():
     tekan("[data-alat=cahaya]"); time.sleep(2); ambil_gambar("cahaya"); js("Kuasin.kembali()"); time.sleep(1)
     tekan("[data-alat=teks]"); time.sleep(1); js("(()=>{const t=document.querySelector('#k-lembar textarea');t.value='Telaga sore';t.dispatchEvent(new Event('input',{bubbles:true}))})()"); time.sleep(1); tekan("#k-lembar [aria-label=Pakai]"); time.sleep(2)
     tekan(".k-simpan"); time.sleep(4); ambil_gambar("simpan"); js("Kuasin.kembali()"); time.sleep(1)
-    js("Kuasin.aturMode(true)"); time.sleep(2); tekan("[data-tab=layer]"); time.sleep(2); ambil_gambar("lengkap"); js("Kuasin.aturTema('gelap')"); time.sleep(1.5); ambil_gambar("lengkap-gelap")
+    js("Kuasin.aturMode(true)"); time.sleep(2); tekan("[data-tab=layer]"); time.sleep(2); ambil_gambar("lengkap")
     js("Kuasin.aturMode(false).then(()=>Kuasin.simpanSekarang())"); time.sleep(3); tutup_paksa(); buka_aplikasi(); time.sleep(3); ambil_gambar("utama")
     ketuk("Terang", 5, True); time.sleep(2); ambil_gambar("utama-gelap")
 
