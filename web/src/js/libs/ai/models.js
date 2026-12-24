@@ -11,7 +11,7 @@ const BACKGROUND_WEIGHTS = {
 	path: 'hapus-latar.bin',
 	url: 'model-unduhan/hapus-latar.bin',
 	size: 44524544,
-	sha256: '8fe5e184a3c42aab9e87eeeb499897523c87e4e3b6dd5819c6b93f3ceabc6151',
+	sha256: 'dfb56e2d677ff53f084f03f6a3c0e9d25c3107798d106fe0015f863915fbcf70',
 	host: 'github.com/musa-cmyk/kuasin',
 };
 
@@ -20,8 +20,8 @@ export default {
 	//Masukan: RGB, (nilai - 128) / 256. Hasil: peluang objek utama, 0-1. Kedua mutu memakai berkas weights yang sama.
 	background_teliti: {
 		url: new URL('./models/hapus-latar-teliti.onnx', import.meta.url).href,
-		size: 3258439,
-		sha256: 'db0ec956ea6fda4d6c6be68c2b8cd91dd24c91c48bffa750fa67397c64e1bcc4',
+		size: 3264404,
+		sha256: 'bdd7dfb783f0097ded503b4f2160c270995aaf311aa5877bcb8c21a837d5693b',
 		host: null,
 		output: 'output',
 		input_size: 1024,
@@ -29,8 +29,8 @@ export default {
 	},
 	background_cepat: {
 		url: new URL('./models/hapus-latar-cepat.onnx', import.meta.url).href,
-		size: 3258439,
-		sha256: '3a221c07b47bc8f0e830bf63b7defef436817a1d3dc7456314898a4ae3c3b607',
+		size: 3264404,
+		sha256: '8bd286f744222b14ef378432d068d4b73e50af2ea21383397a6ebe51f99bdb2f',
 		host: null,
 		output: 'output',
 		input_size: 512,

@@ -41,6 +41,31 @@ isi = {'squeeze_module.0.' + k[10:] if k.startswith('squeeze_0.') else k: v for 
 jaringan = BiRefNet(bb_pretrained=False).eval()
 jaringan.load_state_dict(isi, strict=True)
 
+def lebur():
+    """menyatukan Conv dengan BatchNorm sesudahnya. Dihitung presisi ganda di sini, karena hasil pengekspor PyTorch berbeda tipis
+    menurut jenis prosesor, dan sidik jari berkasnya jadi tidak tetap"""
+    asal, pasangan, kait = {}, [], []
+    for modul in jaringan.modules():
+        if type(modul) is torch.nn.Conv2d:
+            kait.append(modul.register_forward_hook(lambda m, masuk, keluar: asal.update({id(keluar): (m, keluar)})))
+        elif type(modul) is torch.nn.BatchNorm2d:
+            kait.append(modul.register_forward_pre_hook(lambda m, masuk: pasangan.append((asal[id(masuk[0])][0], m)) if id(masuk[0]) in asal else None))
+    with torch.no_grad():
+        jaringan(torch.zeros(1, 3, 512, 512))
+    for satu in kait: satu.remove()
+    nama = {modul: nama for nama, modul in jaringan.named_modules()}
+    for conv, bn in dict.fromkeys(pasangan):
+        assert sum(c is conv for c, _ in dict.fromkeys(pasangan)) == 1
+        kali = bn.weight.detach().double().numpy() / np.sqrt(bn.running_var.double().numpy() + bn.eps)
+        geser = conv.bias.detach().double().numpy() if conv.bias is not None else 0
+        geser = (geser - bn.running_mean.double().numpy()) * kali + bn.bias.detach().double().numpy()
+        conv.weight = torch.nn.Parameter(torch.from_numpy((conv.weight.detach().double().numpy() * kali.reshape(-1, 1, 1, 1)).astype(np.float32)))
+        conv.bias = torch.nn.Parameter(torch.from_numpy(geser.astype(np.float32)))
+        induk, _, anak = nama[bn].rpartition('.')
+        setattr(jaringan.get_submodule(induk), anak, torch.nn.Identity())
+    print(len(dict.fromkeys(pasangan)), 'pasang Conv dan BatchNorm dilebur')
+lebur()
+
 class HapusLatar(torch.nn.Module):
     """masukan: RGB, (nilai 0-255 - 128) / 256. Hasil: peluang objek utama, 0-1"""
     def __init__(self):
