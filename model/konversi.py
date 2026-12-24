@@ -77,6 +77,7 @@ for mutu, ukuran in UKURAN.items():
             simpan.append(tensor); continue
         sumbu, skala, bulat = padat
         kunci = hashlib.sha256(bulat.tobytes()).digest() #bobot yang sama hanya disimpan sekali
+        if os.environ.get('RINCI'): print('RINCI', mutu, tensor.name, nilai.shape, sumbu, hashlib.sha256(nilai.tobytes()).hexdigest()[:12], kunci.hex()[:12])
         if kunci not in letak:
             gudang.extend(b'\0' * (-len(gudang) % 64)); letak[kunci] = len(gudang); gudang.extend(bulat.tobytes())
         luar = TensorProto(name=tensor.name + '_q', data_type=TensorProto.INT8, dims=bulat.shape, data_location=TensorProto.EXTERNAL)
