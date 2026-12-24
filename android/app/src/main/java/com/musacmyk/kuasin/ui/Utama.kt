@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -131,8 +132,7 @@ private fun LayarUtama(induk: MainActivity, belumDibaca: Int, buka: (Lembar) -> 
     ) {
         Column(Modifier.widthIn(max = 560.dp).weight(1f).verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().height(56.dp).offset(x = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.offset(x = (-12).dp).size(36.dp).clip(RoundedCornerShape(11.dp))) {
-                    Image(painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
+                Box(Modifier.offset(x = (-12).dp).size(36.dp).clip(RoundedCornerShape(11.dp)).background(Brush.verticalGradient(HijauKuasin))) {
                     // Gambar ikon peluncur punya tepi kosong selebar seperenam
                     Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(54.dp).align(Alignment.Center))
                 }

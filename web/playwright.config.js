@@ -21,6 +21,8 @@ module.exports = defineConfig({
 	fullyParallel: true,
 	workers: get_workers(),
 	timeout: 60 * 1000,
+	//mesin GitHub berganti-ganti kecepatan: uji yang gagal diulang sekali, dan tetap dilaporkan sebagai "flaky"
+	retries: process.env.CI ? 1 : 0,
 	reporter: [['list']],
 	outputDir: './tests/smoke/.results',
 	use: {

@@ -120,6 +120,14 @@ const layar = (page, x, y) => page.evaluate(([x, y]) => {
 /** jari: daftar jalur, tiap jalur daftar titik foto */
 async function sentuh(page, jalur, { jeda = 0, langkahJalur = 6 } = {}) {
 	const cdp = await page.context().newCDPSession(page);
+	//lembar yang baru menutup menggeser foto: tunggu sampai letaknya tetap
+	let letak = '';
+	for (;;) {
+		const kini = String(await layar(page, 0, 0));
+		if (kini == letak) break;
+		letak = kini;
+		await page.waitForTimeout(100);
+	}
 	const titik = [];
 	for (const satu of jalur) {
 		titik.push(await Promise.all(satu.map(([x, y]) => layar(page, x, y))));

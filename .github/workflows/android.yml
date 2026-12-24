@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   model:
     uses: ./.github/workflows/model.yml
@@ -112,6 +116,17 @@ jobs:
           disk-size: 6000M
           disable-animations: true
           script: python3 android/uji/alur.py apk/app-x86_64-debug.apk hasil-uji
+      - name: Tangkapan layar kecil di catatan
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob("hasil-uji/[0-9g]*.png")):
+              g = Image.open(f).convert("RGB"); g.thumbnail((430, 930)); b = io.BytesIO(); g.save(b, "WEBP", quality=60)
+              t = base64.b64encode(b.getvalue()).decode()
+              for i in range(0, len(t), 3000): print(f"IMG|{os.path.basename(f)}|{i // 3000}|{t[i:i + 3000]}")
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "hasil-uji-${{ matrix.api }}", path: hasil-uji/* }

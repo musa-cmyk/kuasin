@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import com.musacmyk.kuasin.standar.StandarConfig
 import com.musacmyk.kuasin.t
 
+/** Sama dengan latar ikon aplikasi (res/drawable/ic_launcher_background.xml) */
+val HijauKuasin = listOf(Color(0xFF17706A), Color(0xFF0B4748))
+
 private fun jalur(teks: String): Path = PathParser().parsePathString(teks).toPath()
 
 /** Kuas menyapu garis kuning, lalu nama aplikasi. Satu setengah detik, dan ketukan di mana saja melewatinya. */
@@ -65,7 +68,7 @@ fun Pembuka(selesai: () -> Unit) {
         selesai()
     }
     Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF17706A), Color(0xFF0B4748))))
+        Modifier.fillMaxSize().background(Brush.verticalGradient(HijauKuasin))
             .semantics { contentDescription = t("Membuka Kuasin, ketuk untuk melewati") }
             .clickable(remember { MutableInteractionSource() }, null, onClick = selesai),
         contentAlignment = Alignment.Center,

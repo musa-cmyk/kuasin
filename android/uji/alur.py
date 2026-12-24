@@ -330,10 +330,12 @@ def ai():
     js("Kuasin.buka(new Blob([]),'x').catch(()=>0)")  # berkas rusak tidak boleh menjatuhkan halaman
     cek("berkas rusak ditolak dengan pesan", "tidak bisa dibuka" in (js("document.getElementById('k-pesan')?.textContent||''") or ""))
 
-for uji in (layar_utama, galeri, bagikan_ke_kuasin, transparan, tombol_kembali, putar_layar, tutup_mendadak, besar, tanpa_internet, ai): coba(uji)
+for uji in (layar_utama, galeri, bagikan_ke_kuasin, transparan, tombol_kembali, putar_layar, tutup_mendadak, besar, tanpa_internet, ai):
+    coba(uji)
+    if uji is layar_utama and not cari("Foto asli di galeri") and not hidup(): print("Aplikasi tidak bisa dibuka, uji dihentikan"); break
 
 mogok = sh("logcat -d -b crash | grep -A25 com.musacmyk | tail -60").strip()
-cek("tidak ada aplikasi berhenti mendadak", "FATAL" not in mogok and "signal" not in mogok, mogok[:1500])
+cek("tidak ada aplikasi berhenti mendadak", not mogok, mogok[:1500])
 print("\nCatatan aplikasi:\n" + sh(f"tail -c 6000 /data/data/{PAKET}/files/diagnostik.log"))
 adb("uninstall", PAKET)
 open(f"{HASIL}/laporan.txt", "w").write("\n".join(laporan) + "\n")
