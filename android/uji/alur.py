@@ -132,7 +132,9 @@ def simpan(jenis=None, lokasi=False):
     tekan(".k-simpan"); js_tunggu("!!document.querySelector('#k-lembar .k-utama')")
     if jenis: tekan("#k-lembar .k-chip", jenis)
     if lokasi: js("document.querySelector('#k-lembar input[type=checkbox]')?.click()"); time.sleep(2)
-    if lokasi and tunggu("llow", 4): ketuk("Allow", 5, True); time.sleep(3)
+    if lokasi and tunggu("llow", 4):
+        gambar("13b-izin-lokasi"); ketuk("Allow all", 2, True) or ketuk("Allow", 2, True); time.sleep(3)
+    if lokasi: print("  lokasi dicentang:", js("document.querySelector('#k-lembar input[type=checkbox]')?.checked"), flush=True)
     tekan("#k-lembar .k-utama")
     ok = js_tunggu("document.querySelector('.k-tanya')?.textContent.includes('Foto tersimpan')", 120)
     baru = [b for b in isi_galeri() if b not in lama]
@@ -178,7 +180,7 @@ sh("pm disable-user --user 0 com.google.android.apps.nexuslauncher")  # sering m
 time.sleep(20)
 adb("uninstall", PAKET); print(adb("install", APK, batas=400))
 sh("mkdir -p /sdcard/DCIM/Camera")
-for f in os.listdir(FOTO): adb("push", f"{FOTO}/{f}", "/sdcard/DCIM/Camera/")
+for f in sorted(os.listdir(FOTO), key=lambda f: f == "tegak.jpg"): adb("push", f"{FOTO}/{f}", "/sdcard/DCIM/Camera/"); time.sleep(1.1)  # tegak.jpg paling baru
 pindai()
 sidik_asli = {f: hashlib.sha256(open(f"{FOTO}/{f}", "rb").read()).hexdigest() for f in os.listdir(FOTO)}
 versi_webview = re.search(r"versionName=(\S+)", sh("dumpsys package com.google.android.webview") or "versionName=?")
@@ -212,6 +214,7 @@ def layar_utama():
 
 def galeri():
     bagian("Buka dari galeri, sunting, simpan, buka lagi")
+    sh("content delete --uri content://media/external/images/media --where \"_display_name like 'QR%'\"")
     ketuk("Buka foto"); time.sleep(4); gambar("12-pemilih-foto")
     p = re.search(r'content-desc="[^"]*(?:Photo taken|Foto)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', layar())
     if p: sh(f"input tap {(int(p[1]) + int(p[3])) // 2} {(int(p[2]) + int(p[4])) // 2}")
@@ -223,11 +226,7 @@ def galeri():
 def bagikan_ke_kuasin():
     bagian("Dari menu Bagikan: arah, simpan, lokasi")
     dari_bagikan("tegak.jpg", "image/jpeg")
-    terbuka = sunting_terbuka()
-    if "has no access" in sh(f"tail -c 3000 /data/data/{PAKET}/files/diagnostik.log"):
-        print("CATATAN: emulator tidak mau memberi izin alamat foto, dipakai izin baca foto"); sh(f"pm grant {PAKET} android.permission.READ_MEDIA_IMAGES")
-        dari_bagikan("tegak.jpg", "image/jpeg"); terbuka = sunting_terbuka()
-    cek("foto dari menu Bagikan terbuka", terbuka)
+    cek("foto dari menu Bagikan terbuka", sunting_terbuka())
     cek("arah foto benar", js_tunggu("AppConfig.WIDTH==1200&&AppConfig.HEIGHT==1600", 15) and mirip(warna(100, 100), (192, 48, 32)) and mirip(warna(1100, 1500), (128, 128, 128)), f"{ukuran()} {warna(100, 100)}")
     gambar("13-sunting")
     tekan("[data-alat=filter]"); time.sleep(2); gambar("14-filter"); tekan("#k-lembar .k-gambar", "Kopi") or tekan("#k-lembar .k-gambar:nth-child(4)"); time.sleep(1); tekan("#k-lembar [aria-label=Pakai]"); time.sleep(1)
@@ -270,10 +269,11 @@ def putar_layar():
     dari_bagikan("tegak.jpg", "image/jpeg"); js_tunggu("AppConfig.HEIGHT==1600", 30)
     tekan("[data-alat=putar]"); tekan("#k-lembar button", "Balik datar"); time.sleep(1); tekan("#k-lembar [aria-label=Pakai]"); time.sleep(1)
     sebelum = warna(100, 100)
-    sh("settings put system user_rotation 1"); time.sleep(4); gambar("18-rebah")
+    sh("cmd window user-rotation lock 1"); time.sleep(4); gambar("18-rebah")
+    cek("layar benar-benar rebah", js("innerWidth>innerHeight"), js("[innerWidth,innerHeight]"))
     cek("foto dan suntingan tetap setelah layar rebah", ukuran() == [1200, 1600] and warna(100, 100) == sebelum, f"{ukuran()} {sebelum}")
     cek("foto muat di layar rebah", js("(()=>{const r=document.getElementById('canvas_minipaint').getBoundingClientRect();return r.width>50&&r.right<=innerWidth+2&&r.bottom<=innerHeight+2})()"))
-    sh("settings put system user_rotation 0"); time.sleep(3)
+    sh("cmd window user-rotation lock 0"); time.sleep(3)
 
 def tutup_mendadak():
     bagian("Ditutup paksa lalu dilanjutkan")
@@ -310,8 +310,8 @@ def tanpa_internet():
     sh(f"rm -rf /data/data/{PAKET}/files/model"); tekan("[data-alat=latar]"); time.sleep(1); gambar("24-hapus-latar"); tekan("#k-lembar .k-utama"); time.sleep(3); gambar("25-izin-unduh")
     teks = js("[...document.querySelectorAll('.k-tanya,#popups .popup')].map(e=>e.textContent).join(' ')") or ""
     cek("izin diminta dan ukurannya disebut sebelum mengunduh", "MB" in teks, teks[:160])
-    js("(()=>{const e=[...document.querySelectorAll('.k-tanya button,#popups button')].find(e=>/unduh|ok/i.test(e.textContent));e&&e.click()})()"); time.sleep(5); gambar("26-gagal-unduh")
-    cek("tanpa internet, aplikasi menjelaskan dan tetap hidup", hidup() and "internet" in (js("document.body.innerText") or "").lower())
+    js("(()=>{const e=[...document.querySelectorAll('.k-tanya button,#popups button')].find(e=>/unduh|ok/i.test(e.textContent));e&&e.click()})()"); ada = js_tunggu("/Periksa internet/.test(document.getElementById('k-pesan')?.textContent)", 20); gambar("26-gagal-unduh")
+    cek("tanpa internet, aplikasi menjelaskan dan tetap hidup", hidup() and ada)
     js("Kuasin.kembali()"); sh("cmd connectivity airplane-mode disable"); time.sleep(8)
 
 def ai():

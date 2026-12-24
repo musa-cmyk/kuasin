@@ -37,6 +37,7 @@ import kotlinx.coroutines.withContext
 
 /** Satu layar Android: layar utama (Compose), dan di atasnya layar sunting (halaman web dari dalam APK). */
 class MainActivity : ComponentActivity() {
+    private lateinit var layarUtama: ComposeView
     private lateinit var wadahSunting: FrameLayout
     private lateinit var sunting: LayarSunting
 
@@ -78,7 +79,8 @@ class MainActivity : ComponentActivity() {
         pembuka = savedInstanceState == null && !dariAplikasiLain
 
         val dasar = FrameLayout(this)
-        dasar.addView(ComposeView(this).apply { setContent { Aplikasi(this@MainActivity) } }, MATCH_PARENT, MATCH_PARENT)
+        layarUtama = ComposeView(this).apply { setContent { Aplikasi(this@MainActivity) } }
+        dasar.addView(layarUtama, MATCH_PARENT, MATCH_PARENT)
         wadahSunting = FrameLayout(this).apply { visibility = View.INVISIBLE }
         dasar.addView(wadahSunting, MATCH_PARENT, MATCH_PARENT)
         setContentView(dasar)
@@ -153,11 +155,14 @@ class MainActivity : ComponentActivity() {
         membuka = false
         selesaiPembuka()
         wadahSunting.visibility = View.VISIBLE
+        // Layar utama tertutup, jadi pembaca layar tidak boleh membacanya
+        layarUtama.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         tombolKembali.isEnabled = true
     }
 
     fun tutupSunting() {
         wadahSunting.visibility = View.INVISIBLE
+        layarUtama.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         tombolKembali.isEnabled = false
     }
 
