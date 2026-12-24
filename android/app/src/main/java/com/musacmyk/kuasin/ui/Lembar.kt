@@ -163,7 +163,7 @@ private fun TombolKedua(teks: String, modifier: Modifier = Modifier, saat: () ->
         modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, w.garis, RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = saat).padding(horizontal = 16.dp, vertical = 12.dp),
         Alignment.Center,
-    ) { Text(teks, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge) }
+    ) { Text(teks, color = w.tinta, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge) }
 }
 
 @Composable

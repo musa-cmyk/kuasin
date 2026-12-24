@@ -27,7 +27,13 @@ def cek(nama, lulus, info=""):
     print(baris, flush=True); laporan.append(baris)
     if not lulus:
         gagal.append(nama); gambar(f"gagal-{len(gagal)}")
-def layar(): sh("uiautomator dump /sdcard/u.xml"); return adb("exec-out", "cat", "/sdcard/u.xml")
+def layar():
+    for _ in range(3):
+        sh("uiautomator dump /sdcard/u.xml"); isi = adb("exec-out", "cat", "/sdcard/u.xml")
+        m = re.search(r'text="Close app"[^>]*bounds="\[(\d+),(\d+)\]', isi)  # aplikasi bawaan emulator yang macet, bukan Kuasin
+        if not m or "Kuasin isn" in isi: break
+        print("emulator:", re.findall(r'text="([^"]*responding)"', isi), flush=True); sh(f"input tap {int(m[1]) + 20} {int(m[2]) + 20}"); time.sleep(2)
+    return isi
 def cari(teks, isi=None, persis=False):
     pola = re.escape(teks) if persis else r'[^"]*' + re.escape(teks) + r'[^"]*'
     m = re.search(r'(?:text|content-desc)="' + pola + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', isi or layar())
@@ -125,7 +131,7 @@ def simpan(jenis=None, lokasi=False):
     lama = set(isi_galeri())
     tekan(".k-simpan"); js_tunggu("!!document.querySelector('#k-lembar .k-utama')")
     if jenis: tekan("#k-lembar .k-chip", jenis)
-    if lokasi: js("document.querySelector('#k-lembar input[type=checkbox]').click()"); time.sleep(2)
+    if lokasi: js("document.querySelector('#k-lembar input[type=checkbox]')?.click()"); time.sleep(2)
     if lokasi and tunggu("llow", 4): ketuk("Allow", 5, True); time.sleep(3)
     tekan("#k-lembar .k-utama")
     ok = js_tunggu("document.querySelector('.k-tanya')?.textContent.includes('Foto tersimpan')", 120)
@@ -168,6 +174,7 @@ c.filter(ImageFilter.GaussianBlur(1)).save(f"{FOTO}/cangkir.jpg", quality=95)
 
 adb("root"); time.sleep(4); adb("wait-for-device")
 sh("settings put global hide_error_dialogs 1"); sh("settings put system accelerometer_rotation 0"); sh("cmd uimode night no")
+sh("pm disable-user --user 0 com.google.android.apps.nexuslauncher")  # sering macet di emulator dan menutupi layar
 time.sleep(20)
 adb("uninstall", PAKET); print(adb("install", APK, batas=400))
 sh("mkdir -p /sdcard/DCIM/Camera")
@@ -210,7 +217,8 @@ def galeri():
     if p: sh(f"input tap {(int(p[1]) + int(p[3])) // 2} {(int(p[2]) + int(p[4])) // 2}")
     cek("foto dari galeri terbuka", bool(p) and sunting_terbuka() and js_tunggu("AppConfig.HEIGHT==1600", 20), ukuran() if p else "pemilih foto tidak dikenali")
     if not p: sh("input keyevent BACK")
-    else: print("lokasi dari pemilih foto:", js("(async()=>{Kuasin.simpan();await new Promise(r=>setTimeout(r,1500));const a=!!document.querySelector('#k-lembar input[type=checkbox]');Kuasin.kembali();return a})()"), flush=True)
+    else:
+        f = simpan("JPG", lokasi=True); print("lokasi dari pemilih foto:", f and piexif.load(f).get("GPS"), "| pesan:", js("document.getElementById('k-pesan')?.textContent"), flush=True)
 
 def bagikan_ke_kuasin():
     bagian("Dari menu Bagikan: arah, simpan, lokasi")

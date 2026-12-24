@@ -181,7 +181,7 @@ export async function bukaSimpan() {
 				isi.lokasi = acara.target.checked && await jembatan.mintaLokasi();
 				if (acara.target.checked && !isi.lokasi) {
 					acara.target.checked = false;
-					pesan(t('Android tidak memberikan lokasi foto ini.'), 5);
+					pesan(t('Foto ini tidak punya lokasi, atau Android tidak memberikannya.'), 5);
 				}
 			} }), el('span', {}, el('b', {}, t('Sertakan lokasi foto')), t('Biasanya dibuang, supaya tempat foto diambil tidak ikut terbagikan.'))) : null,
 			tombol, ket,

@@ -23,7 +23,7 @@ export const EN = {
 	"Besar kuas": "Brush size",
 	"Besar": "Size",
 	"Biasanya dibuang, supaya tempat foto diambil tidak ikut terbagikan.": "Normally removed, so the place where the photo was taken is not shared.",
-	"Android tidak memberikan lokasi foto ini.": "Android did not share the location of this photo.",
+	"Foto ini tidak punya lokasi, atau Android tidak memberikannya.": "This photo has no location, or Android did not share it.",
 	"Biru": "Blue",
 	"Buka foto untuk mulai menyunting. Semua dikerjakan di perangkat ini.": "Open a photo to start editing. Everything happens on this device.",
 	"Buka foto": "Open photo",

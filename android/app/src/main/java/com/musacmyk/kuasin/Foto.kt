@@ -20,7 +20,7 @@ import kotlin.math.sqrt
 /** Foto yang siap dibuka layar sunting: salinan di cache, jadi foto asli tidak pernah tersentuh. */
 class FotoMasuk(
     val berkas: File, val nama: String, val mime: String, val lokasi: DoubleArray?, val dikecilkan: Boolean,
-    /** alamat asal, kalau fotonya punya lokasi tetapi disembunyikan Android sampai pengguna mengizinkan */
+    /** alamat asal, kalau lokasinya mungkin disembunyikan Android sampai pengguna mengizinkan */
     val lokasiTersembunyi: Uri? = null,
 )
 
@@ -56,7 +56,7 @@ object SiapkanFoto {
         BitmapFactory.decodeFile(salinan.path, ukuran)
         val exif = runCatching { ExifInterface(salinan) }.getOrNull()
         val lokasi = exif?.lokasi()
-        val tersembunyi = uri.takeIf { Build.VERSION.SDK_INT >= 29 && lokasi == null && exif?.hasAttribute(ExifInterface.TAG_GPS_LATITUDE) == true }
+        val tersembunyi = uri.takeIf { Build.VERSION.SDK_INT >= 29 && uri.authority == "media" && lokasi == null && exif?.dariKamera() == true }
         val piksel = ukuran.outWidth.toLong() * ukuran.outHeight
         val batas = batasPiksel(memoriGb(context))
         if (ukuran.outMimeType in DIKENAL_WEB && piksel in 1..batas.toLong()) {
@@ -74,7 +74,10 @@ object SiapkanFoto {
         return FotoMasuk(hasil, nama, if (adaTransparan) "image/png" else "image/jpeg", lokasi, kecil, tersembunyi)
     }
 
-    /** Android menyamarkan lokasi menjadi nol */
+    /** Android membuang lokasi tanpa memberi tahu, jadi hanya foto dari kamera yang mungkin punya lokasi */
+    private fun ExifInterface.dariKamera() = hasAttribute(ExifInterface.TAG_MAKE) || hasAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+
+    /** Lokasi yang disamarkan menjadi nol dianggap tidak ada */
     private fun ExifInterface.lokasi(): DoubleArray? = latLong?.takeIf { (a, b) -> !a.isNaN() && !b.isNaN() && (a != 0.0 || b != 0.0) }
 
     /** Lokasi asli setelah pengguna memberi izin ACCESS_MEDIA_LOCATION, null kalau tetap tidak boleh dibaca. */
