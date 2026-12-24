@@ -651,7 +651,7 @@ class Select_tool_class extends Base_tools_class {
 		var marquee = this.marquee;
 		var width = Math.abs(mouse.x - marquee.x);
 		var height = Math.abs(mouse.y - marquee.y);
-		if (!marquee.active && Math.max(width, height) * config.ZOOM < MARQUEE_MIN_DISTANCE) {
+		if (!marquee.active && Math.max(width, height) * config.ZOOM < MARQUEE_MIN_DISTANCE * config.ui_scale) {
 			return;
 		}
 		marquee.active = true;

@@ -14,6 +14,9 @@ const HOLD_TIME_STILL = 300;
 //screen pixels, finger is never completely still
 const STILL_DISTANCE = 5;
 
+//ketukan dua jari, ms
+const TWO_FINGER_TAP_TIME = 350;
+
 //limits of pinch
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 64;
@@ -48,6 +51,8 @@ class Base_touch_class {
 		this.timer = null;
 		this.is_sending = false;
 		this.is_mouse_blocked = false;
+		this.two_finger_tap = null; //{time, x, y, moved} ketukan dua jari = urungkan, lihat on_two_finger_tap
+		this.on_two_finger_tap = null; //dipasang oleh tampilan HP (src/kuasin)
 
 		this.set_events();
 	}
@@ -117,6 +122,9 @@ class Base_touch_class {
 			else if (this.mode == 'gesture') {
 				//other finger can come back
 				this.start_gesture();
+				if (this.pointers.size == 0) {
+					this.check_two_finger_tap(event);
+				}
 			}
 		}
 		return this.mode == 'free' || (this.mode == 'tool' && is_first);
@@ -145,6 +153,7 @@ class Base_touch_class {
 		if (this.mode == 'hold') {
 			this.block();
 			this.mode = 'gesture';
+			this.two_finger_tap = { time: this.start.time, moved: this.start.moved };
 		}
 		if (this.mode == 'gesture') {
 			this.start_gesture();
@@ -219,6 +228,17 @@ class Base_touch_class {
 		return true;
 	}
 
+	/**
+	 * ketukan singkat dengan dua jari, tanpa mencubit atau menggeser
+	 */
+	check_two_finger_tap(event) {
+		var tap = this.two_finger_tap;
+		this.two_finger_tap = null;
+		if (tap != null && !tap.moved && event.type == 'pointerup' && performance.now() - tap.time < TWO_FINGER_TAP_TIME && this.on_two_finger_tap) {
+			this.on_two_finger_tap();
+		}
+	}
+
 	//one finger
 
 	/**
@@ -238,7 +258,7 @@ class Base_touch_class {
 			return;
 		}
 		var { x, y } = this.pointers.get(this.start.id);
-		if (Math.hypot(x - this.start.x, y - this.start.y) > STILL_DISTANCE) {
+		if (Math.hypot(x - this.start.x, y - this.start.y) > STILL_DISTANCE * config.ui_scale) {
 			this.start.moved = true;
 		}
 		var time = performance.now() - this.start.time;
@@ -290,6 +310,8 @@ class Base_touch_class {
 		var fingers = this.get_fingers();
 		this.gesture = fingers == null ? null : {
 			distance: fingers.distance,
+			x: fingers.x,
+			y: fingers.y,
 			zoom: config.ZOOM,
 			world: app.GUI.GUI_preview.get_page_position(fingers.x, fingers.y),
 		};
@@ -300,7 +322,14 @@ class Base_touch_class {
 		if (fingers == null) {
 			return;
 		}
-		var { distance, zoom, world } = this.gesture;
+		var { distance, zoom, world, x, y } = this.gesture;
+		if (Math.max(Math.abs(fingers.distance - distance), Math.hypot(fingers.x - x, fingers.y - y)) > STILL_DISTANCE * 2 * config.ui_scale) {
+			this.two_finger_tap = null;
+		}
+		if (this.two_finger_tap != null) {
+			//belum jelas: ketukan atau cubitan
+			return;
+		}
 		var new_zoom = zoom * fingers.distance / distance;
 		//zoom that is already outside of limits can stay
 		new_zoom = Math.max(Math.min(MIN_ZOOM, zoom), Math.min(Math.max(MAX_ZOOM, zoom), new_zoom));

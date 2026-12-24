@@ -34,7 +34,7 @@ window.miniPaint = app.Embed;
 
 window.addEventListener('load', function (e) {
 	// Before everything that listens to touches
-	new Base_touch_class();
+	app.Touch = new Base_touch_class();
 
 	// Initiate app
 	var Layers = new Base_layers_class();
@@ -75,4 +75,9 @@ window.addEventListener('load', function (e) {
 	GUI.init();
 	Layers.init();
 	app.Embed.set_ready();
+
+	// Tampilan HP Kuasin (kuasin.html), halaman lain memakai tampilan lengkap biasa
+	if (document.documentElement.classList.contains('kuasin')) {
+		import('./../kuasin/index.js').then((module) => module.mulai());
+	}
 }, false);

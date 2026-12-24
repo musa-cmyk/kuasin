@@ -1235,14 +1235,14 @@ class Transform_class extends Base_tools_class {
 	get_hit(x, y) {
 		var is_warp = this.get_mode() == 'Warp';
 		var points = is_warp ? this.get_warp_points() : this.get_handles();
-		var distance = HANDLE_DISTANCE / config.ZOOM;
+		var distance = HANDLE_DISTANCE * config.ui_scale / config.ZOOM;
 		if (config.mouse.is_touch) {
 			//small object still must have place for moving
 			var side = Math.min(...[0, 1].map((axis) => {
 				var values = points.map((point) => point[axis]);
 				return Math.max(...values) - Math.min(...values);
 			}));
-			distance = Math.max(distance, Math.min(HANDLE_DISTANCE_TOUCH / config.ZOOM, side / 4));
+			distance = Math.max(distance, Math.min(HANDLE_DISTANCE_TOUCH * config.ui_scale / config.ZOOM, side / 4));
 		}
 		var nearest = -1;
 		points.forEach((point, index) => {
@@ -1539,7 +1539,7 @@ class Transform_class extends Base_tools_class {
 		var { quad, warp } = session.shape;
 		var matrix = get_quad_matrix(quad);
 		var is_warp = this.get_mode() == 'Warp';
-		var pixel = 1 / config.ZOOM;
+		var pixel = config.ui_scale / config.ZOOM;
 
 		//lines of image
 		var lines = new Path2D();

@@ -227,7 +227,7 @@ class Base_selection_class {
 	}
 
 	calcRotateDistanceFromX(layerW) {
-		const block_size = handle_size / config.ZOOM;
+		const block_size = handle_size * config.ui_scale / config.ZOOM;
 	
 		return Math.max(
 		  Math.min(layerW * 0.9, Math.abs(layerW - 2 * block_size)),
@@ -247,7 +247,7 @@ class Base_selection_class {
 		var settings = this.find_settings();
 		var data = settings.data;
 
-		if (settings.data === null || settings.data.status == 'draft'
+		if (config.hide_object_controls || settings.data === null || settings.data.status == 'draft'
 			|| (settings.data.hide_selection_if_active === true && settings.data.type == config.TOOL.name)) {
 			return;
 		}
@@ -276,7 +276,7 @@ class Base_selection_class {
 			return;
 		}
 
-		var block_size_default = handle_size / config.ZOOM;
+		var block_size_default = handle_size * config.ui_scale / config.ZOOM;
 
 		if (config.ZOOM != 1) {
 			x = Math.round(x);
@@ -306,13 +306,13 @@ class Base_selection_class {
 			ctx.fillRect(x, y, w, h);
 		}
 
-		const wholeLineWidth = 2 / config.ZOOM;
+		const wholeLineWidth = 2 * config.ui_scale / config.ZOOM;
 		const halfLineWidth = wholeLineWidth / 2;
 
 		//borders, just outside of box
 		var is_document = x == 0 && y == 0 && w == config.WIDTH && h == config.HEIGHT;
 		if (settings.enable_borders == true && !(settings.faint === true && is_document)) {
-			const pixel = 1 / config.ZOOM;
+			const pixel = config.ui_scale / config.ZOOM;
 			const rect = [x - pixel / 2, y - pixel / 2, w + pixel, h + pixel];
 			if (settings.faint === true) {
 				ctx.globalAlpha = 0.5;
@@ -518,7 +518,7 @@ class Base_selection_class {
 		ctx.save();
 		ctx.globalAlpha = faint ? 0.5 : 0.8;
 		ctx.strokeStyle = OBJECT_COLOR;
-		ctx.lineWidth = 1 / config.ZOOM;
+		ctx.lineWidth = config.ui_scale / config.ZOOM;
 		ctx.beginPath();
 		for (var layer of new Set(layers)) {
 			var points = select.object.get_layer_outline(layer);
@@ -781,12 +781,12 @@ class Base_selection_class {
 			left = -data.width / 2;
 			top = -data.height / 2;
 		}
-		var max_distance = TOUCH_DISTANCE / config.ZOOM;
+		var max_distance = TOUCH_DISTANCE * config.ui_scale / config.ZOOM;
 		var in_x = (x - left) / data.width;
 		var in_y = (y - top) / data.height;
 		if (in_x > 0 && in_x < 1 && in_y > 0 && in_y < 1) {
 			//small object still must have place for moving
-			max_distance = Math.min(max_distance, Math.max(handle_size / config.ZOOM,
+			max_distance = Math.min(max_distance, Math.max(handle_size * config.ui_scale / config.ZOOM,
 				Math.min(Math.abs(data.width), Math.abs(data.height)) / 4));
 		}
 		var result = null;

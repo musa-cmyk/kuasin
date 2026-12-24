@@ -4,6 +4,7 @@
  */
 
 import models from './models.js';
+import app from './../../app.js';
 import config from './../../config.js';
 import alertify from './../../../../node_modules/alertifyjs/build/alertify.min.js';
 import Helper_class from './../helpers.js';
@@ -322,6 +323,8 @@ export async function inpaint_canvas_ai(source, mask_canvas, bounds, options) {
  * @returns {Promise<*>} result of task, undefined if it failed or was canceled
  */
 export async function run_with_progress(title, task) {
+	var get_text = (text) => app.GUI ? app.GUI.Tools_translate.get_text(text) : text;
+	title = get_text(title);
 	if (running) {
 		alertify.error('Please wait, previous task is still running.');
 		return;
@@ -334,7 +337,7 @@ export async function run_with_progress(title, task) {
 	var button = document.createElement('button');
 	button.type = 'button';
 	button.className = 'trn';
-	button.textContent = 'Cancel';
+	button.textContent = get_text('Cancel');
 	button.addEventListener('click', () => controller.abort());
 	content.append(text, button);
 
@@ -349,7 +352,7 @@ export async function run_with_progress(title, task) {
 			on_progress: function (progress) {
 				var percent = Math.round(progress.value * 100) + '%';
 				if (progress.stage == 'download') {
-					text.textContent = 'Downloading AI model... ' + percent;
+					text.textContent = get_text('Downloading AI model') + '... ' + percent;
 				}
 				else if (progress.stage == 'run' && progress.value > 0) {
 					text.textContent = title + '... ' + percent;

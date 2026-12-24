@@ -206,7 +206,7 @@ class Lasso_class extends Base_tools_class {
 	is_near_first(point) {
 		var first = this.points[0];
 		return this.points.length > 2
-			&& Math.hypot(first.x - point.x, first.y - point.y) * config.ZOOM <= (config.mouse.is_touch ? CLOSE_DISTANCE_TOUCH : CLOSE_DISTANCE);
+			&& Math.hypot(first.x - point.x, first.y - point.y) * config.ZOOM <= (config.mouse.is_touch ? CLOSE_DISTANCE_TOUCH : CLOSE_DISTANCE) * config.ui_scale;
 	}
 
 	get_path(points, closed) {

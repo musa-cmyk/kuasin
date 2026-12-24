@@ -232,12 +232,15 @@ class Base_layers_class {
 		if (config.need_render == true) {
 			this.render_success = null;
 
-			if (this.last_zoom != config.ZOOM) {
+			//Skala dibandingkan dengan yang sebenarnya dipakai, bukan dengan zoom terakhir: ukuran dokumen dan zoom bisa
+			//berubah dalam satu bingkai (mis. memotong lalu memaskan ke layar)
+			var zoom_factor = config.ZOOM / zoomView.scale;
+			if (this.last_zoom != config.ZOOM || Math.abs(zoom_factor - 1) > 0.02) {
 				//change zoom
 				zoomView.scaleAt(
 					this.Base_gui.GUI_preview.zoom_data.x,
 					this.Base_gui.GUI_preview.zoom_data.y,
-					config.ZOOM / this.last_zoom
+					zoom_factor
 				);
 			}
 			if (this.Base_gui.GUI_preview.zoom_data.move_pos != null) {

@@ -2,7 +2,7 @@
 
 Penyunting foto untuk Android: potong, cahaya dan warna, filter, teks, hapus latar, dan layer. Semua diproses di HP, tanpa iklan, tanpa pelacakan, dan foto tidak pernah diunggah.
 
-> **Status: sedang dibangun, belum ada APK.** Yang sudah ada baru mesin penyuntingnya di folder `web/`.
+> **Status: sedang dibangun, belum ada APK.** Yang sudah ada: mesin penyunting dan layar suntingnya (mode Cepat dan Lengkap) di folder `web/`. Aplikasi Androidnya menyusul.
 
 Berbasis [miniPaint](https://github.com/viliusle/miniPaint) oleh ViliusL. Dibuat oleh musa-cmyk · Ruang Digital.
 
@@ -30,6 +30,9 @@ Folder `web/` disalin dari miniPaint commit [`fc921f0`](https://github.com/viliu
 **Diganti atau ditambah:**
 - 13 font bebas (OFL) yang ikut di dalam aplikasi.
 - Hapus latar memakai BiRefNet lite, dengan mutu Teliti dan Cepat yang berbagi satu berkas bobot.
+- Layar sunting untuk HP (`web/kuasin.html`, `web/kuasin.css`, `web/src/kuasin/`): mode Cepat dan Lengkap, bahasa Indonesia dan Inggris, simpan otomatis. Halaman `web/index.html` tetap tampilan komputer milik mesin dan dipakai untuk uji.
+- Terjemahan bahasa Indonesia lengkap (`web/src/js/languages/id.json`).
+- Skala tampilan dihitung ulang dari ukuran sebenarnya (`base-layers.js`), dan pegangan layer dibesarkan untuk layar HP (`config.ui_scale`).
 - Pemeriksa lisensi (`web/tools/lisensi.mjs`): build berhenti kalau ada lisensi yang belum disetujui.
 
 ## Membangun mesin

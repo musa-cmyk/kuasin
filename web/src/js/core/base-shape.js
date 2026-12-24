@@ -200,7 +200,7 @@ class Base_shape_class extends Base_tools_class {
 			return;
 		}
 		var ctx = this.Base_layers.ctx_overlay;
-		var pixel = 1 / config.ZOOM;
+		var pixel = config.ui_scale / config.ZOOM;
 		var text = app.GUI.GUI_object.get_layer_tool(layer).get_size_text(layer);
 		ctx.save();
 		ctx.font = 12 * pixel + 'px Arial';
@@ -250,7 +250,7 @@ class Base_shape_class extends Base_tools_class {
 		}
 		var points = this.get_points(layer);
 		var distance = (key) => Math.hypot(points[key].x - position.x, points[key].y - position.y);
-		var max_distance = (config.mouse.is_touch ? POINT_DISTANCE_TOUCH : POINT_DISTANCE) / config.ZOOM;
+		var max_distance = (config.mouse.is_touch ? POINT_DISTANCE_TOUCH : POINT_DISTANCE) * config.ui_scale / config.ZOOM;
 		return Object.keys(points).filter((key) => distance(key) <= max_distance)
 			.sort((a, b) => distance(a) - distance(b))[0];
 	}
@@ -486,7 +486,7 @@ class Base_shape_class extends Base_tools_class {
 		}
 		else {
 			if (!this.drag.inserted) {
-				if (Math.hypot(mouse.x - mouse.click_x, mouse.y - mouse.click_y) * config.ZOOM < MIN_DISTANCE) {
+				if (Math.hypot(mouse.x - mouse.click_x, mouse.y - mouse.click_y) * config.ZOOM < MIN_DISTANCE * config.ui_scale) {
 					return;
 				}
 				this.drag.inserted = true;
@@ -560,7 +560,7 @@ class Base_shape_class extends Base_tools_class {
 		var { layer, start } = this.drag;
 		var dx = Math.round(mouse.x - mouse.click_x);
 		var dy = Math.round(mouse.y - mouse.click_y);
-		if (!this.drag.moved && Math.hypot(dx, dy) * config.ZOOM < MIN_DISTANCE) {
+		if (!this.drag.moved && Math.hypot(dx, dy) * config.ZOOM < MIN_DISTANCE * config.ui_scale) {
 			return;
 		}
 		this.drag.moved = true;

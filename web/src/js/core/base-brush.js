@@ -206,11 +206,11 @@ class Base_brush_class extends Base_tools_class {
 	 * @param {number} y
 	 */
 	draw_source_mark(ctx, x, y) {
-		var size = 8 / config.ZOOM;
+		var size = 8 * config.ui_scale / config.ZOOM;
 		ctx.save();
 		for (var [color, width] of [['#ffffff', 3], ['#000000', 1]]) {
 			ctx.strokeStyle = color;
-			ctx.lineWidth = width / config.ZOOM;
+			ctx.lineWidth = width * config.ui_scale / config.ZOOM;
 			ctx.beginPath();
 			ctx.moveTo(x - size, y);
 			ctx.lineTo(x + size, y);

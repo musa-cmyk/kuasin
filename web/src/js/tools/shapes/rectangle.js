@@ -23,10 +23,10 @@ class Rectangle_class extends Base_shape_class {
 	 */
 	get_points(layer) {
 		var side = Math.min(layer.width, layer.height);
-		if (side * config.ZOOM < RADIUS_MIN_SIZE) {
+		if (side * config.ZOOM < RADIUS_MIN_SIZE * config.ui_scale) {
 			return {};
 		}
-		var offset = Math.min(side / 2, Math.max(layer.params.radius || 0, RADIUS_DISTANCE / config.ZOOM));
+		var offset = Math.min(side / 2, Math.max(layer.params.radius || 0, RADIUS_DISTANCE * config.ui_scale / config.ZOOM));
 		var point = app.Selection.get_box_matrix(layer)
 			.transformPoint(new DOMPoint(offset / layer.width, offset / layer.height));
 		return { radius: { x: point.x, y: point.y } };
