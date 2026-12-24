@@ -1,0 +1,26 @@
+name: Uji panduan kunci
+on: { push: { branches: [ uji/model ] } }
+permissions: { contents: read }
+jobs:
+  kunci:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - shell: powershell
+        run: |
+          $f = "$HOME\Documents\kunci-kuasin.pfx"
+          New-Item -ItemType Directory -Force "$HOME\Documents" | Out-Null
+          $polos = [guid]::NewGuid().ToString()
+          $s = ConvertTo-SecureString $polos -AsPlainText -Force
+          $c = New-SelfSignedCertificate -Type Custom -Subject "CN=musa-cmyk, O=Ruang Digital" -KeyAlgorithm RSA -KeyLength 4096 -KeyExportPolicy Exportable -KeyUsage DigitalSignature -NotAfter (Get-Date).AddYears(40) -CertStoreLocation Cert:\CurrentUser\My
+          Export-PfxCertificate -Cert $c -FilePath $f -Password $s | Out-Null
+          Remove-Item "Cert:\CurrentUser\My\$($c.Thumbprint)"
+          $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f)); $b | Set-Clipboard
+          Write-Host "panjang base64" $b.Length "papan klip" (Get-Clipboard -Raw).Trim().Length
+          keytool -list -keystore $f -storetype PKCS12 -storepass $polos
+          Compress-Archive -Path $env:WINDIR\win.ini -DestinationPath a.zip; Copy-Item a.zip a.jar
+          $alias = (keytool -list -keystore $f -storetype PKCS12 -storepass $polos | Select-String "PrivateKeyEntry").ToString().Split(",")[0]
+          $alat = Get-ChildItem "$env:ANDROID_HOME\build-tools" | Sort-Object Name | Select-Object -Last 1
+          & "$($alat.FullName)\apksigner.bat" sign --min-sdk-version 26 --ks $f --ks-type PKCS12 --ks-pass "pass:$polos" --ks-key-alias $alias a.jar
+          & "$($alat.FullName)\apksigner.bat" verify --min-sdk-version 26 --print-certs a.jar
