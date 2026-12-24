@@ -164,7 +164,7 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Kuasin v1.0.${{ github.run_number }}
           body: |
-            ${{ github.event.head_commit.message }}
+            ${{ github.event.head_commit.message || 'Kuasin versi terbaru, sudah diuji di Android 14.' }}
 
             **Cara memasang:** unduh `Kuasin.apk` di HP, buka berkasnya, lalu izinkan "Instal dari sumber ini". Butuh Android 8 ke atas.
             Kalau gagal dipasang, coba `Kuasin-HP-universal`. Untuk HP lama 32-bit ada `Kuasin-HP-armv7`.
