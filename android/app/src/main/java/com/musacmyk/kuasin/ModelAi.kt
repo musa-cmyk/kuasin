@@ -29,7 +29,7 @@ data class Unduhan(val nama: String, val ukuran: Long, val sha256: String, val j
  */
 object ModelAi {
     val UNDUHAN = listOf(
-        Unduhan("hapus-latar.bin", 44_524_544, "8fe5e184a3c42aab9e87eeeb499897523c87e4e3b6dd5819c6b93f3ceabc6151", "Hapus latar"),
+        Unduhan("hapus-latar.bin", 44_524_544, "dfb56e2d677ff53f084f03f6a3c0e9d25c3107798d106fe0015f863915fbcf70", "Hapus latar"),
         Unduhan("hapus-objek.onnx", 29_546_882, "593eba0b7e04730f1b61c0a3cbca68d97d8d6a7ff5c6a44a7b9d7fcd880fc5ae", "Hapus objek"),
     )
     private const val ALAMAT = "${StandarConfig.REPO_URL}/releases/download/model-1/"
