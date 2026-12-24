@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Uji Kuasin di emulator seperti dipakai pengguna: buka, sunting, simpan, tutup paksa, 50 MP, HEIC, tanpa internet, AI.
-Pakai: alur.py <app-debug.apk> <folder hasil>. Foto ujinya dibuat di sini, bukan foto orang.
+Pakai: alur.py <app-debug.apk> <folder hasil> [potret]. "potret" mengambil gambar README, bukan menguji. Foto ujinya dibuat di sini, bukan foto orang.
 Copyright (C) 2026 musa-cmyk · Ruang Digital, SPDX-License-Identifier: GPL-3.0-or-later"""
 import hashlib, io, json, os, random, re, subprocess, sys, time, traceback, urllib.request
 import piexif, pillow_heif, websocket
@@ -11,6 +11,7 @@ PAKET = "com.musacmyk.kuasin"
 FOTO = "/tmp/foto-uji"
 MODEL = "model-uji"
 os.makedirs(HASIL, exist_ok=True); os.makedirs(FOTO, exist_ok=True)
+POTRET = "potret" in sys.argv[3:]
 gagal, laporan = [], []
 
 # ---------------------------------------------------------------- alat bantu
@@ -171,6 +172,10 @@ d.ellipse([740, 520, 940, 780], outline=(196, 40, 36), width=44); d.rounded_rect
 d.ellipse([380, 380, 800, 470], fill=(232, 90, 80)); d.ellipse([405, 395, 775, 455], fill=(62, 34, 20)); d.rounded_rectangle([420, 520, 460, 860], 20, fill=(236, 112, 100))
 d.ellipse([130, 200, 180, 250], fill=(30, 30, 30))
 c.filter(ImageFilter.GaussianBlur(1)).save(f"{FOTO}/cangkir.jpg", quality=95)
+
+if POTRET:
+    for f in os.listdir(FOTO): os.remove(f"{FOTO}/{f}")
+    subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/foto_contoh.py", FOTO], check=True)
 
 # ---------------------------------------------------------------- persiapan
 
@@ -361,8 +366,34 @@ def webview_lama():
     sh(f"am start -n {PAKET}/.MainActivity")
     cek("diminta memperbarui WebView, tidak berhenti", bool(tunggu("Perbarui Android System WebView", 40)) and hidup()); gambar("30-webview-lama")
 
+def potret():
+    """layar yang sama dengan yang dilihat pengguna, isinya hanya foto contoh buatan sendiri"""
+    sh("settings put global sysui_demo_allowed 1")
+    def ambil_gambar(nama):
+        for c in ("enter", "clock -e hhmm 0900", "battery -e level 100 -e plugged false", "network -e wifi show -e level 4 -e fully true", "network -e mobile hide", "notifications -e visible false"):
+            sh(f"am broadcast -a com.android.systemui.demo -e command {c}")
+        time.sleep(1.5); gambar("potret-" + nama); print("potret", nama, flush=True)
+    folder = f"/data/data/{PAKET}/files/model"; pemilik = sh(f"stat -c %u /data/data/{PAKET}").strip(); sh(f"mkdir -p {folder}")
+    for f in ("hapus-latar.bin", "hapus-objek.onnx"): adb("push", f"{MODEL}/{f}", f"{folder}/{f}", batas=300)
+    sh(f"chown -R {pemilik}:{pemilik} {folder}; restorecon -R {folder}")
+    buka_aplikasi(); a = {n: alamat(n) for n in ("Telaga sore.jpg", "Cangkir merah.jpg")}
+    def buka(nama):
+        sh(f"su 2000 am start -W -n {PAKET}/.MainActivity -a android.intent.action.VIEW -d {a[nama]} -t image/jpeg --grant-read-uri-permission")
+        cek("terbuka " + nama, sunting_terbuka() and js_tunggu("AppConfig.HEIGHT==2000", 30)); time.sleep(6)
+    buka("Cangkir merah.jpg"); tekan("[data-alat=latar]"); time.sleep(1); js("[...document.querySelectorAll('#k-lembar input[name=mutu]')][1].click()"); tekan("#k-lembar .k-utama")
+    cek("latar hilang", js_tunggu("document.querySelector('#k-lembar')?.textContent.includes('Latar baru')", 240))
+    js("[...document.querySelectorAll('#k-lembar button')].find(e=>/F5B301/i.test(e.outerHTML)||/245, 179, 1/.test(e.style.cssText+getComputedStyle(e).backgroundColor))?.click()"); time.sleep(3); ambil_gambar("latar")
+    tekan("#k-lembar [aria-label=Pakai]"); time.sleep(4)
+    buka("Telaga sore.jpg"); ambil_gambar("sunting"); tekan("[data-alat=filter]"); time.sleep(2); tekan("#k-lembar .k-gambar", "Hangat"); time.sleep(2); ambil_gambar("filter"); tekan("#k-lembar [aria-label=Pakai]"); time.sleep(1)
+    tekan("[data-alat=cahaya]"); time.sleep(2); ambil_gambar("cahaya"); js("Kuasin.kembali()"); time.sleep(1)
+    tekan("[data-alat=teks]"); time.sleep(1); js("(()=>{const t=document.querySelector('#k-lembar textarea');t.value='Telaga sore';t.dispatchEvent(new Event('input',{bubbles:true}))})()"); time.sleep(1); tekan("#k-lembar [aria-label=Pakai]"); time.sleep(2)
+    tekan(".k-simpan"); time.sleep(4); ambil_gambar("simpan"); js("Kuasin.kembali()"); time.sleep(1)
+    js("Kuasin.aturMode(true)"); time.sleep(2); tekan("[data-tab=layer]"); time.sleep(2); ambil_gambar("lengkap"); js("Kuasin.aturTema('gelap')"); time.sleep(1.5); ambil_gambar("lengkap-gelap")
+    js("Kuasin.aturMode(false).then(()=>Kuasin.simpanSekarang())"); time.sleep(3); tutup_paksa(); buka_aplikasi(); time.sleep(3); ambil_gambar("utama")
+    ketuk("Terang", 5, True); time.sleep(2); ambil_gambar("utama-gelap")
+
 lama = int(re.match(r"\d+", versi_webview[1] if versi_webview else "0")[0] if versi_webview and versi_webview[1][0].isdigit() else 0) < 111
-for uji in (webview_lama,) if lama else (layar_utama, galeri, bagikan_ke_kuasin, transparan, tombol_kembali, putar_layar, tutup_mendadak, besar, tanpa_internet, ai, ajakan):
+for uji in (potret,) if POTRET else (webview_lama,) if lama else (layar_utama, galeri, bagikan_ke_kuasin, transparan, tombol_kembali, putar_layar, tutup_mendadak, besar, tanpa_internet, ai, ajakan):
     coba(uji)
     if uji is layar_utama and not cari("Foto asli di galeri") and not hidup(): print("Aplikasi tidak bisa dibuka, uji dihentikan"); break
 

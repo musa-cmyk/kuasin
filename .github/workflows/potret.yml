@@ -1,0 +1,60 @@
+name: Potret layar untuk README
+
+# Memotret aplikasi yang benar-benar berjalan, dengan foto contoh buatan sendiri (android/uji/foto_contoh.py).
+# Dijalankan manual, atau dengan mendorong ke cabang potret/**. Gambar terpilih disusun docs/gambar/susun.py.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "potret/**" ]
+
+permissions:
+  contents: read
+
+jobs:
+  model:
+    uses: ./.github/workflows/model.yml
+
+  hp:
+    needs: model
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v5
+      - run: cd web && npm ci && npm run build
+      - run: cd android && chmod +x gradlew && ./gradlew :app:assembleDebug
+      - uses: actions/download-artifact@v4
+        with: { name: model, path: model-uji }
+      - run: pip install -q websocket-client pillow pillow-heif piexif cairocffi numpy
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 6144M
+          cores: 4
+          disk-size: 6000M
+          disable-animations: true
+          script: python3 android/uji/alur.py android/app/build/outputs/apk/debug/app-x86_64-debug.apk potret potret
+      - name: Cetak gambar ke catatan
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob("potret/*.png")):
+              b = io.BytesIO(); Image.open(f).convert("RGB").resize((720, 1600)).save(b, "WEBP", quality=90)
+              t = base64.b64encode(b.getvalue()).decode()
+              for i in range(0, len(t), 3000): print(f"IMG|{os.path.basename(f)}|{i // 3000}|{t[i:i + 3000]}")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: potret, path: potret/* }
