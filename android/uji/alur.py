@@ -374,7 +374,10 @@ def unduh_model():
         while time.time() < akhir and not re.search(rf"{re.escape(nama)}\s", sh(f"ls {folder}") + " "): time.sleep(1)
         cek(f"{nama} terunduh dan lolos pemeriksaan isi", nama in sh(f"ls {folder}").split(), f"{time.time() - mulai:.0f} detik, " + sh(f"sha256sum {folder}/{nama}")[:12])
         if alat == "latar":
-            cek("latar terhapus setelah unduhan", js_tunggu("document.querySelector('#k-lembar')?.textContent.includes('Latar baru')", 120)); gambar("42-latar"); tekan("#k-lembar button", "Kembalikan latar asli"); time.sleep(2)
+            cek("latar terhapus setelah unduhan", js_tunggu("document.querySelector('#k-lembar')?.textContent.includes('Latar baru')", 120)); gambar("42-latar-0")
+            for ke in range(1, 5): print("  setelah", ke, "sudut", warna(40, 40), "cangkir", warna(600, 700), js("AppConfig.layers.map(l=>[l.name,l.type,l.visible,l.width,l.height,!!l.mask].join(':')).join(' | ')"), flush=True); time.sleep(1); gambar(f"42-latar-{ke}")
+            cek("cangkir tetap ada dan latarnya hilang", mirip(warna(600, 700), (206, 46, 40), 30) and warna(600, 700)[3] > 235 and warna(40, 40)[3] < 20, f"{warna(600, 700)} {warna(40, 40)}")
+            tekan("#k-lembar button", "Kembalikan latar asli"); time.sleep(2)
             if js("!document.getElementById('k-lembar').hidden"): js("Kuasin.kembali()")
             time.sleep(1)
         else:
