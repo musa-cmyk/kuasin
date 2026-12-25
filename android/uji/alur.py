@@ -12,6 +12,8 @@ FOTO = "/tmp/foto-uji"
 MODEL = "model-uji"
 os.makedirs(HASIL, exist_ok=True); os.makedirs(FOTO, exist_ok=True)
 POTRET = "potret" in sys.argv[3:]
+RILIS = "rilis" in sys.argv[3:]  # APK rilis yang ditandatangani, dipakai lewat layar saja
+UNDUH = "unduh" in sys.argv[3:]  # unduhan model AI yang sebenarnya, dari rilis model-1
 gagal, laporan = [], []
 
 # ---------------------------------------------------------------- alat bantu
@@ -353,6 +355,49 @@ def ai():
     js("Kuasin.buka(new Blob([]),'x').catch(()=>0)")  # berkas rusak tidak boleh menjatuhkan halaman
     cek("berkas rusak ditolak dengan pesan", "tidak bisa dibuka" in (js("document.getElementById('k-pesan')?.textContent||''") or ""))
 
+def unduh_model():
+    bagian("Unduh model AI dari dalam aplikasi")
+    folder = f"/data/data/{PAKET}/files/model"; buka_aplikasi()
+    dari_bagikan("cangkir.jpg", "image/jpeg"); cek("foto terbuka", sunting_terbuka())
+    for alat, nama in (("latar", "hapus-latar.bin"), ("objek", "hapus-objek.onnx")):
+        cek(f"{nama} belum ada", nama not in sh(f"ls {folder}"))
+        tekan(f"[data-alat={alat}]"); time.sleep(2)
+        if alat == "latar": tekan("#k-lembar .k-utama")
+        else:
+            m = re.search(r'class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]', layar()); x0, y0 = (int(m[1]), int(m[2])) if m else (0, 0)
+            a = [js(f"(()=>{{const r=document.getElementById('canvas_minipaint').getBoundingClientRect(),s=visualViewport.scale*devicePixelRatio;return [(r.left+{x}*AppConfig.ZOOM)*s,(r.top+225*AppConfig.ZOOM)*s]}})()") for x in (135, 178)]
+            sh(f"input swipe {int(a[0][0] + x0)} {int(a[0][1] + y0)} {int(a[1][0] + x0)} {int(a[1][1] + y0)} 700")
+        izin = js_tunggu("[...document.querySelectorAll('.k-tanya,#popups .popup')].map(e=>e.textContent).join(' ')", 20) or ""
+        cek("ukuran unduhan disebut dulu", "MB" in izin, izin[:140]); gambar(f"40-izin-{alat}")
+        js("(()=>{const e=[...document.querySelectorAll('.k-tanya button,#popups button')].find(e=>/unduh|ok/i.test(e.textContent));e&&e.click()})()")
+        time.sleep(1.5); gambar(f"41-unduh-{alat}"); akhir = time.time() + 180; mulai = time.time()
+        while time.time() < akhir and not re.search(rf"{re.escape(nama)}\s", sh(f"ls {folder}") + " "): time.sleep(1)
+        cek(f"{nama} terunduh dan lolos pemeriksaan isi", nama in sh(f"ls {folder}").split(), f"{time.time() - mulai:.0f} detik, " + sh(f"sha256sum {folder}/{nama}")[:12])
+        if alat == "latar":
+            cek("latar terhapus setelah unduhan", js_tunggu("document.querySelector('#k-lembar')?.textContent.includes('Latar baru')", 120)); gambar("42-latar"); tekan("#k-lembar button", "Kembalikan latar asli"); time.sleep(2)
+            if js("!document.getElementById('k-lembar').hidden"): js("Kuasin.kembali()")
+            time.sleep(1)
+        else:
+            akhir = time.time() + 90
+            while time.time() < akhir and not mirip(warna(155, 225), (194, 187, 172), 25): time.sleep(2)
+            cek("bercak hilang setelah unduhan", mirip(warna(155, 225), (194, 187, 172), 25), warna(155, 225)); gambar("43-objek")
+
+def rilis():
+    bagian("APK rilis")
+    info = sh(f"dumpsys package {PAKET}"); print(re.findall(r"version(?:Name|Code)=\S+", info)[:2], flush=True)
+    cek("bukan APK debug", "DEBUGGABLE" not in info)
+    buka_aplikasi(); cek("layar utama", bool(cari("Buka foto"))); gambar("50-rilis-utama")
+    ketuk("Info dan pembaruan"); time.sleep(6); cek("lonceng tahu versinya terbaru", bool(tunggu("sudah yang terbaru", 20))); gambar("51-rilis-lonceng"); ketuk("Tutup", 5, True); time.sleep(1)
+    ketuk("Bagikan aplikasi"); cek("ukuran dan versi APK disebut", bool(tunggu("Berkas APK versi 1.0.", 10))); ketuk("Tutup", 5, True); time.sleep(1)
+    dari_bagikan("tegak.jpg", "image/jpeg"); time.sleep(9); gambar("52-rilis-sunting"); cek("layar sunting terbuka", bool(tunggu("Hapus latar", 30)))
+    lama = set(isi_galeri()); ketuk("Simpan", 10, True); time.sleep(3); ketuk("Simpan ke galeri", 15); time.sleep(8); gambar("53-rilis-simpan")
+    baru = [b for b in isi_galeri() if b not in lama]; cek("foto tersimpan", len(baru) == 1, baru)
+    ketuk("Bagikan", 10, True); time.sleep(4); gambar("54-rilis-bagikan"); isi = layar(); cek("menu berbagi Android muncul", "com.android.intentresolver" in isi or "Share" in isi or "Sharing" in isi); sh("input keyevent BACK"); time.sleep(2)
+    cek("tetap berjalan", hidup())
+    # kamera dan tempel
+    tutup_paksa(); buka_aplikasi(); ketuk("Kamera", 10, True); time.sleep(6); gambar("55-kamera"); atas = sh("dumpsys activity activities | grep -m1 topResumedActivity"); cek("aplikasi kamera terbuka", "camera" in atas.lower(), atas.strip()[:140])
+    sh("input keyevent KEYCODE_CAMERA"); time.sleep(5); gambar("56-kamera-jepret"); ketuk("Done", 10) ; time.sleep(8); gambar("57-kamera-hasil"); cek("foto kamera terbuka di Kuasin", bool(tunggu("Hapus latar", 25)))
+
 def ajakan():
     bagian("Ajakan dukungan")
     tutup_paksa(); f = f"/data/data/{PAKET}/shared_prefs/standar.xml"
@@ -393,7 +438,7 @@ def potret():
     ketuk("Terang", 5, True); time.sleep(2); ambil_gambar("utama-gelap")
 
 lama = int(re.match(r"\d+", versi_webview[1] if versi_webview else "0")[0] if versi_webview and versi_webview[1][0].isdigit() else 0) < 111
-for uji in (potret,) if POTRET else (webview_lama,) if lama else (layar_utama, galeri, bagikan_ke_kuasin, transparan, tombol_kembali, putar_layar, tutup_mendadak, besar, tanpa_internet, ai, ajakan):
+for uji in (potret,) if POTRET else (rilis,) if RILIS else (unduh_model,) if UNDUH else (webview_lama,) if lama else (layar_utama, galeri, bagikan_ke_kuasin, transparan, tombol_kembali, putar_layar, tutup_mendadak, besar, tanpa_internet, ai, ajakan):
     coba(uji)
     if uji is layar_utama and not cari("Foto asli di galeri") and not hidup(): print("Aplikasi tidak bisa dibuka, uji dihentikan"); break
 

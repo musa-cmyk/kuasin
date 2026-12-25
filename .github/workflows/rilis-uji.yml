@@ -1,0 +1,64 @@
+name: Uji setelah rilis
+
+# Memasang APK dari rilis terbaru di emulator, dan mencoba unduhan model AI yang sebenarnya.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "uji/rilis" ]
+
+permissions:
+  contents: read
+
+jobs:
+  uji:
+    name: ${{ matrix.cara }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cara: [ rilis, unduh ]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        if: matrix.cara == 'unduh'
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - name: Bangun APK uji
+        if: matrix.cara == 'unduh'
+        run: |
+          (cd web && npm ci && npm run build)
+          cd android && chmod +x gradlew && ./gradlew :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-x86_64-debug.apk ../uji.apk
+      - name: Ambil APK rilis
+        if: matrix.cara == 'rilis'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download --pattern 'Kuasin-HP-universal-*.apk' --output uji.apk
+      - run: pip install -q websocket-client pillow pillow-heif piexif
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 6144M
+          cores: 4
+          disk-size: 6000M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: python3 android/uji/alur.py uji.apk hasil-uji ${{ matrix.cara }}
+      - name: Tangkapan layar kecil di catatan
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob("hasil-uji/[0-9g]*.png")):
+              g = Image.open(f).convert("RGB"); g.thumbnail((430, 930)); b = io.BytesIO(); g.save(b, "WEBP", quality=60)
+              t = base64.b64encode(b.getvalue()).decode()
+              for i in range(0, len(t), 3000): print(f"IMG|{os.path.basename(f)}|{i // 3000}|{t[i:i + 3000]}")
+          PY
