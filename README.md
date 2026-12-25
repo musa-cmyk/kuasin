@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/gambar/banner.webp" width="100%" alt="Kuasin di HP Android: menyunting foto telaga dan mengganti latar cangkir"></p>
 
-<p align="center"><a href="https://github.com/musa-cmyk/kuasin/releases/latest"><img src="docs/gambar/tombol-android.webp" height="62" alt="Unduh Kuasin untuk Android"></a></p>
+<p align="center"><a href="https://github.com/musa-cmyk/kuasin/releases/latest/download/Kuasin.apk"><img src="docs/gambar/tombol-android.webp" height="62" alt="Unduh Kuasin untuk Android"></a></p>
 
 # Kuasin
 
@@ -40,9 +40,9 @@ Dibuat oleh **musa-cmyk · Ruang Digital**, berbasis [miniPaint](https://github.
 
 ## Memasang di HP
 
-1. Ketuk tombol **Unduh untuk Android** di atas, lalu ambil `Kuasin.apk`.
+1. Ketuk tombol **Unduh untuk Android** di atas untuk mengunduh `Kuasin.apk`.
 2. Buka berkasnya di HP, lalu izinkan **Instal dari sumber ini**.
-3. Kalau gagal dipasang, coba `Kuasin-HP-universal`. HP lama 32-bit memakai `Kuasin-HP-armv7`.
+3. Kalau gagal dipasang, ambil `Kuasin-HP-universal` di [halaman rilis](https://github.com/musa-cmyk/kuasin/releases/latest). HP lama 32-bit memakai `Kuasin-HP-armv7`.
 
 Butuh Android 8 ke atas dan Android System WebView 111 ke atas, yang biasanya diperbarui sendiri oleh HP. Versi berikutnya bisa dipasang dari lonceng di dalam aplikasi.
 
