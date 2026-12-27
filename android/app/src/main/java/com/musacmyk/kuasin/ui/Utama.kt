@@ -73,6 +73,7 @@ import com.musacmyk.kuasin.SiapkanFoto
 import com.musacmyk.kuasin.standar.Diagnostik
 import com.musacmyk.kuasin.standar.Standar
 import com.musacmyk.kuasin.standar.StandarConfig
+import com.musacmyk.kuasin.standar.kredit
 import com.musacmyk.kuasin.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -140,7 +141,7 @@ private fun LayarUtama(induk: MainActivity, belumDibaca: Int, buka: (Lembar) -> 
                 }
                 Column(Modifier.offset(x = (-2).dp).weight(1f)) {
                     Text(StandarConfig.APP_NAME, style = MaterialTheme.typography.titleLarge)
-                    Text(StandarConfig.BYLINE, style = MaterialTheme.typography.bodySmall, color = w.redup)
+                    Text(kredit(StandarConfig.BYLINE), style = MaterialTheme.typography.bodySmall, color = w.redup)
                 }
                 TombolIkon("bagikan", t("Bagikan aplikasi")) { buka(Lembar.BAGIKAN) }
                 Box {

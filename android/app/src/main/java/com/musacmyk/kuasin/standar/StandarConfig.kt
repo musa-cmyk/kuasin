@@ -10,7 +10,8 @@ object StandarConfig {
     // Atribusi: satu-satunya sumber tulisan pembuat (juga diwajibkan NOTICE, GPL-3.0 pasal 7b).
     const val AUTHOR = "musa-cmyk"
     const val BRAND = "Ruang Digital"
-    const val BYLINE = "by $AUTHOR"
+    const val BRAND_URL = "https://ruangdigital-id.vercel.app/"
+    const val BYLINE = "by $AUTHOR · $BRAND"
 
     const val REPO_URL = "https://github.com/$OWNER/$REPO"
     const val LICENSE_URL = "$REPO_URL/blob/main/LICENSE"

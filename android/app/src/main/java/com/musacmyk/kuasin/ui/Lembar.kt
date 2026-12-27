@@ -77,6 +77,7 @@ import com.musacmyk.kuasin.standar.Standar
 import com.musacmyk.kuasin.standar.StandarConfig
 import com.musacmyk.kuasin.standar.StandarState
 import com.musacmyk.kuasin.standar.Updater
+import com.musacmyk.kuasin.standar.kredit
 import com.musacmyk.kuasin.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -386,7 +387,7 @@ private fun ColumnScope.IsiDukung(induk: MainActivity, standar: StandarState) {
 @Composable
 private fun ColumnScope.IsiTentang(standar: StandarState, pindah: (Lembar) -> Unit) {
     val context = LocalContext.current
-    Text(t("Dibuat oleh {0}", "${StandarConfig.AUTHOR} · ${StandarConfig.BRAND}"), style = MaterialTheme.typography.titleMedium)
+    Text(kredit(t("Dibuat oleh {0}", "${StandarConfig.AUTHOR} · ${StandarConfig.BRAND}")), style = MaterialTheme.typography.titleMedium)
     Keterangan(t("Versi {0}", standar.installedVersion))
     Text(
         t("Kuasin menyunting foto sepenuhnya di HP. Foto tidak diunggah, tidak ada iklan, dan tidak ada pelacakan."),
